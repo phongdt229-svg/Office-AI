@@ -68,6 +68,14 @@ export async function authenticate(path: "/auth/login" | "/auth/register", body:
   accessToken = (await parse<{ access_token: string }>(res)).access_token;
 }
 
+export async function changePassword(body: object) {
+  const data = await api<{ access_token: string }>("/auth/password", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+  accessToken = data.access_token;
+}
+
 export async function logout() {
   await send("/auth/logout", { method: "POST" });
   accessToken = null;

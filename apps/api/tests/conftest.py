@@ -3,6 +3,8 @@
 import os
 
 os.environ.setdefault("JWT_SECRET", "test-secret-test-secret-test-secret-1234")
+# Test không bao giờ gọi dịch vụ thật, dù .env có khoá
+os.environ.update(GEMINI_API_KEY="", TELEGRAM_BOT_TOKEN="", PUBLISH_LIVE="false")
 
 import pytest
 from alembic import command
@@ -39,7 +41,7 @@ def engine():
 @pytest.fixture
 def client_factory(engine):
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE users CASCADE"))
+        conn.execute(text("TRUNCATE users, login_attempts CASCADE"))
     session_factory = sessionmaker(engine, expire_on_commit=False)
 
     def override():

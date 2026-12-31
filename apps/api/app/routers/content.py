@@ -19,7 +19,7 @@ from app.models import (
     WorkflowRun,
     WorkspaceMember,
 )
-from app.routers.catalog import owned
+from app.routers.catalog import find_brand_kit, owned
 from app.services import review, telegram
 from app.worker import produce_content
 from app.workflows import content as pipeline
@@ -159,6 +159,9 @@ def edit_scene(
     script = item.script_json
     if not script or not 0 <= index < len(script["scenes"]):
         raise HTTPException(404, "Không tìm thấy cảnh")
+    kit = find_brand_kit(db, m.workspace_id)
+    if kit and (found := pipeline.banned_in(data.voiceover_text, kit.banned_keywords)):
+        raise HTTPException(422, f"Lời thoại chứa từ cấm: {', '.join(found)}")
     restart(db, item)
     scenes = [dict(s) for s in script["scenes"]]
     scenes[index].update(data.model_dump())

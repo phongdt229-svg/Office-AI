@@ -50,14 +50,18 @@ class Script(BaseModel):
     hashtags: list[str] = Field(max_length=15)
 
 
-def find_banned(script: Script, banned: list[str]) -> list[str]:
-    spoken = [s.voiceover_text for s in script.scenes]
-    content = " ".join([script.hook, script.caption, *script.hashtags, *spoken]).lower()
+def banned_in(content: str, banned: list[str]) -> list[str]:
+    content = content.lower()
     return [
         word
         for word in banned
         if word.strip() and re.search(rf"(?<!\w){re.escape(word.strip().lower())}(?!\w)", content)
     ]
+
+
+def find_banned(script: Script, banned: list[str]) -> list[str]:
+    spoken = [s.voiceover_text for s in script.scenes]
+    return banned_in(" ".join([script.hook, script.caption, *script.hashtags, *spoken]), banned)
 
 
 def apply_pronunciation(line: str, dictionary: dict[str, str]) -> str:
@@ -273,6 +277,9 @@ class Pipeline:
 
     def render(self) -> None:
         script = Script.model_validate(self.content.script_json)
+        # Danh sách từ cấm có thể đã đổi sau khi viết kịch bản
+        if found := find_banned(script, self.kit.banned_keywords if self.kit else []):
+            raise PipelineError(f"Kịch bản chứa từ cấm: {', '.join(found)}")
         dictionary = self.kit.pronunciation_dict if self.kit else {}
         clips = []
         for index, scene in enumerate(script.scenes):

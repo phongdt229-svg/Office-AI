@@ -26,6 +26,7 @@ const MENU = [
   { href: "/costs", label: "Chi phí", icon: "💰" },
   { href: "/settings", label: "Tự động hoá", icon: "⚙️" },
   { href: "/audit", label: "Nhật ký", icon: "📜" },
+  { href: "/account", label: "Tài khoản", icon: "👤" },
 ];
 
 const MeContext = createContext<Me | null>(null);
@@ -39,7 +40,12 @@ export default function MainLayout({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     api<Me>("/auth/me")
-      .then(setMe)
+      .then((data) => {
+        // Workspace đã chọn đứng đầu: mọi trang dùng workspaces[0]
+        const chosen = localStorage.getItem("workspace");
+        data.workspaces.sort((a, b) => Number(b.id === chosen) - Number(a.id === chosen));
+        setMe(data);
+      })
       .catch((e) => {
         if (e instanceof ApiError && e.status === 401) router.replace("/login");
         else setError("Không kết nối được máy chủ. Hãy tải lại trang.");

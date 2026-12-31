@@ -1,4 +1,5 @@
 import uuid
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -13,6 +14,23 @@ class RegisterIn(BaseModel):
 class LoginIn(BaseModel):
     email: EmailStr
     password: str = Field(max_length=128)
+
+
+class PasswordIn(BaseModel):
+    current_password: str = Field(max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class MemberIn(BaseModel):
+    email: EmailStr
+    role: Literal["owner", "admin", "editor", "viewer"]
+    # Chỉ cần khi email chưa có tài khoản
+    full_name: str | None = Field(None, max_length=150)
+    password: str | None = Field(None, min_length=8, max_length=128)
+
+
+class RoleIn(BaseModel):
+    role: Literal["owner", "admin", "editor", "viewer"]
 
 
 class TokenOut(BaseModel):

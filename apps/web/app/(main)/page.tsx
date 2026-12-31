@@ -15,6 +15,7 @@ const LINKS = [
   ["/products", "📦 Sản phẩm"],
   ["/settings", "⚙️ Tự động hoá"],
   ["/audit", "📜 Nhật ký"],
+  ["/account", "👤 Tài khoản"],
 ];
 
 export default function HomePage() {

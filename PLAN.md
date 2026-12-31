@@ -11,7 +11,8 @@ Nguồn: `ai_marketing_office.md` (PRD). Lập ngày 31/12/2026.
 | V1: đăng nhập, phân quyền, CRUD, Brand Kit, sản phẩm, chi phí, pipeline video, duyệt bài | Xong |
 | V2: lịch tự động, lịch nội dung, văn phòng 2D/3D, vòng lặp tự học | Xong bản cơ bản |
 | V3: phiên bản prompt, playground, audit log | Xong bản cơ bản |
-| Gemini, Telegram, đăng Facebook/TikTok thật | Đã viết, **chưa thử** (cần khoá/token) |
+| Gemini | Đã chạy thật (31/12/2026) |
+| Telegram, đăng Facebook/TikTok thật | Đã viết, **chưa thử** (cần token) |
 
 Làm khác plan:
 - Giao diện ưu tiên **desktop** (menu trái, nhiều cột) thay vì mobile-first như PRD, theo yêu cầu của bạn; màn hình hẹp vẫn có thanh đáy.
@@ -25,8 +26,8 @@ Chưa làm:
 - [ ] Tự kéo chỉ số từ TikTok/Facebook (hiện nhập tay), ROI theo doanh thu
 - [ ] Tự lấy, trả lời, ẩn bình luận trên nền tảng (hiện dán tay, chỉ gợi ý)
 - [ ] Ghép video thật và nhạc nền (hiện chỉ dùng ảnh)
-- [ ] Sửa/xoá thành viên workspace, đổi mật khẩu, giới hạn số lần đăng nhập sai
-- [ ] Test E2E tự động, deploy staging, tải thử
+- [x] Quản lý thành viên, đổi mật khẩu, giới hạn đăng nhập sai, test E2E
+- [ ] Đưa test E2E vào CI, deploy staging, tải thử
 - [ ] Hồ sơ app TikTok và Meta (bạn nộp)
 
 ## 1. Cần chốt trước khi code
