@@ -3,8 +3,9 @@
 import { OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { CanvasTexture, type Group, SRGBColorSpace } from "three";
+import { CanvasTexture, type Group, type Mesh, SRGBColorSpace } from "three";
 import type { OfficeAgent } from "./page";
+import type { Handoff } from "./use-office";
 
 const BUBBLE: Record<string, string> = { waiting_approval: "🟡 Chờ duyệt", error: "⚠️ Lỗi", budget_paused: "⛔ Hết ngân sách" };
 
@@ -38,6 +39,8 @@ function Label({ text }: { text: string }) {
 }
 
 // Nhân vật dựng từ khối cơ bản; thay bằng model .glb khi có
+type Position = [number, number, number];
+
 function Worker({ agent, position, onSelect }: { agent: OfficeAgent; position: [number, number, number]; onSelect: () => void }) {
   const body = useRef<Group>(null);
   const arm = useRef<Group>(null);
@@ -83,7 +86,30 @@ function Worker({ agent, position, onSelect }: { agent: OfficeAgent; position: [
   );
 }
 
-export default function Scene({ agents, onSelect }: { agents: OfficeAgent[]; onSelect: (a: OfficeAgent) => void }) {
+// Gói dữ liệu bay theo hình vòng cung từ bàn người giao sang bàn người nhận
+function Packet({ from, to }: { from: Position; to: Position }) {
+  const ball = useRef<Mesh>(null);
+  const started = useRef<number | null>(null);
+  useFrame(({ clock }) => {
+    started.current ??= clock.elapsedTime;
+    const t = Math.min((clock.elapsedTime - started.current) / 1.5, 1);
+    ball.current?.position.set(from[0] + (to[0] - from[0]) * t, 1.4 + Math.sin(Math.PI * t) * 1.2, from[2] + (to[2] - from[2]) * t);
+    if (ball.current) ball.current.visible = t < 1;
+  });
+  return (
+    <mesh ref={ball} position={from}>
+      <sphereGeometry args={[0.14, 16, 16]} />
+      <meshStandardMaterial color="#38bdf8" emissive="#38bdf8" emissiveIntensity={2} />
+    </mesh>
+  );
+}
+
+export default function Scene({ agents, handoffs, onSelect }: { agents: OfficeAgent[]; handoffs: Handoff[]; onSelect: (a: OfficeAgent) => void }) {
+  const desk = (i: number): Position => [(i % 3 - (Math.min(agents.length, 3) - 1) / 2) * 2.2, 0, Math.floor(i / 3) * 2 - 1];
+  const deskOf = (id: string) => {
+    const i = agents.findIndex((a) => a.id === id);
+    return i < 0 ? null : desk(i);
+  };
   return (
     <div className="h-[65dvh] lg:h-[calc(100dvh-10rem)] overflow-hidden rounded-2xl bg-slate-200">
       <Canvas camera={{ position: [0, 5, 7], fov: 45 }} dpr={[1, 1.5]}>
@@ -94,8 +120,13 @@ export default function Scene({ agents, onSelect }: { agents: OfficeAgent[]; onS
           <meshStandardMaterial color="#e2e8f0" />
         </mesh>
         {agents.map((agent, i) => (
-          <Worker key={agent.id} agent={agent} onSelect={() => onSelect(agent)} position={[(i % 3 - (Math.min(agents.length, 3) - 1) / 2) * 2.2, 0, Math.floor(i / 3) * 2 - 1]} />
+          <Worker key={agent.id} agent={agent} onSelect={() => onSelect(agent)} position={desk(i)} />
         ))}
+        {handoffs.map((h) => {
+          const from = deskOf(h.from);
+          const to = deskOf(h.to);
+          return from && to ? <Packet key={h.id} from={from} to={to} /> : null;
+        })}
         <OrbitControls enablePan={false} minDistance={4} maxDistance={14} maxPolarAngle={Math.PI / 2.2} />
       </Canvas>
     </div>

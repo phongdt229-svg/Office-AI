@@ -15,11 +15,18 @@ type Agent = {
   system_prompt: string;
   model_name: string;
   status: string;
+  pipeline_role: string | null;
 };
 
 const MODEL_LABELS: Record<string, string> = {
   "gemini-3.5-flash-lite": "Nhanh, tiết kiệm",
   "gemini-3.8-flash": "Suy nghĩ kỹ, tốn hơn",
+};
+
+const ROLE_LABELS: Record<string, string> = {
+  writer: "Viết kịch bản",
+  media: "Làm hình và giọng đọc",
+  editor: "Dựng video",
 };
 
 export default function StaffPage() {
@@ -95,6 +102,7 @@ export default function StaffPage() {
                 <button type="button" onClick={() => setEditing(a)} className="w-full py-3 text-left">
                   <span className="font-medium">{a.name}</span>
                   <span className="text-sm text-slate-500"> · {a.role_title}</span>
+                  {a.pipeline_role && <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs">{ROLE_LABELS[a.pipeline_role]}</span>}
                 </button>
               </li>
             ))}
@@ -132,6 +140,15 @@ export default function StaffPage() {
             <label className="text-sm text-slate-600">
               Kỹ năng và tính cách
               <textarea name="system_prompt" rows={5} defaultValue={editing.system_prompt} required className="field" />
+            </label>
+            <label className="text-sm text-slate-600">
+              Vai trong dây chuyền
+              <select name="pipeline_role" defaultValue={editing.pipeline_role ?? ""} className="field">
+                <option value="">Không phân vai</option>
+                {Object.entries(ROLE_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
             </label>
             <label className="text-sm text-slate-600">
               Mức độ chi tiêu

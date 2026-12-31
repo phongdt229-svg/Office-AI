@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -47,6 +47,12 @@ class AgentIn(BaseModel):
     system_prompt: str = Field(min_length=1, max_length=20000)
     model_name: str
     temperature: Decimal = Field(Decimal("0.7"), ge=0, le=2)
+    pipeline_role: Literal["writer", "media", "editor"] | None = None
+
+    @field_validator("pipeline_role", mode="before")
+    @classmethod
+    def empty_is_none(cls, value):
+        return value or None
 
 
 class AgentOut(Out, AgentIn):

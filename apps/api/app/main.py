@@ -1,13 +1,13 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from app.routers import auth, catalog, community, content, costs, growth, workspaces
+from app.routers import auth, catalog, community, content, costs, growth, office, workspaces
 from app.services.ai import BudgetExceeded
 
 app = FastAPI(
     title="AI Marketing Office API", docs_url="/api/docs", openapi_url="/api/openapi.json"
 )
-for module in (auth, workspaces, catalog, costs, content, growth, community):
+for module in (auth, workspaces, catalog, costs, content, growth, community, office):
     app.include_router(module.router, prefix="/api")
 
 

@@ -24,6 +24,27 @@ test("sửa phòng ban, cấu hình thương hiệu, xem chi phí", async ({ pag
   await page.getByRole("button", { name: "Lưu" }).click();
   await expect(page.getByRole("heading", { name: "Phòng Đã Sửa" })).toBeVisible();
 
+  for (const [name, role] of [["Lan", "Viết kịch bản"], ["Minh", "Dựng video"]]) {
+    await page.getByRole("button", { name: "+ Thêm nhân viên" }).click();
+    await page.getByPlaceholder("Tên", { exact: true }).fill(name);
+    await page.getByPlaceholder("Chức danh").fill(role);
+    await page.getByLabel("Kỹ năng và tính cách").fill("Ngắn gọn");
+    await page.getByLabel("Vai trong dây chuyền").selectOption({ label: role });
+    await page.getByRole("button", { name: "Lưu" }).click();
+    await expect(page.getByRole("button", { name: new RegExp(name) })).toBeVisible();
+  }
+
+  // Văn phòng nhận cập nhật qua SSE (đi qua proxy của Next) khi có video đang làm
+  await page.getByRole("link", { name: "Văn phòng" }).click();
+  await expect(page.getByRole("button", { name: /Minh/ })).toContainText("Đang rảnh");
+  const other = await page.context().newPage();
+  await other.goto("/review");
+  await other.getByPlaceholder("Chủ đề hoặc từ khoá").fill("Nón lá đi biển");
+  await other.getByRole("button", { name: /Tạo video/ }).click();
+  await expect(page.getByText("Lan chuyển việc cho Minh")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("button", { name: /Minh/ })).toContainText("Chờ duyệt", { timeout: 60_000 });
+  await other.close();
+
   await page.getByRole("link", { name: "Thương hiệu" }).click();
   await page.getByPlaceholder("Tên thương hiệu").fill("Nhãn Thử");
   await page.getByPlaceholder("#111827 #3B82F6").fill("#111827 #3B82F6");

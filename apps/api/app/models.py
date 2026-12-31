@@ -88,6 +88,8 @@ class Agent(Base):
     temperature: Mapped[Decimal] = mapped_column(Numeric(3, 2), server_default=text("0.70"))
     status: Mapped[str] = mapped_column(String(20), server_default=text("'idle'"))
     current_action: Mapped[str] = mapped_column(String(50), server_default=text("'idle'"))
+    # writer | media | editor
+    pipeline_role: Mapped[str | None] = mapped_column(String(20))
     created_at: Mapped[datetime] = now_column()
 
 
@@ -194,6 +196,7 @@ class RunStep(Base):
     id: Mapped[uuid.UUID] = uuid_pk()
     run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workflow_runs.id"))
     step_type: Mapped[str] = mapped_column(String(50))
+    agent_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("ai_agents.id"))
     status: Mapped[str] = mapped_column(String(20), server_default=text("'pending'"))
     error_message: Mapped[str | None]
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

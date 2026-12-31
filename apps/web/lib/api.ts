@@ -63,6 +63,22 @@ export async function fileUrl(path: string) {
   return URL.createObjectURL(await res.blob());
 }
 
+// Đọc luồng SSE bằng fetch vì EventSource không gửi được Authorization
+export async function stream(path: string, onData: (data: string) => void, signal: AbortSignal) {
+  let res = await send(path, { signal });
+  if (res.status === 401 && (await refresh())) res = await send(path, { signal });
+  if (!res.ok || !res.body) throw new ApiError(res.status, "Mất kết nối, đang thử lại...");
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    const events = (buffer + value).split("\n\n");
+    buffer = events.pop()!;
+    for (const event of events) if (event.startsWith("data: ")) onData(event.slice(6));
+  }
+}
+
 export async function authenticate(path: "/auth/login" | "/auth/register", body: object) {
   const res = await send(path, { method: "POST", body: JSON.stringify(body) });
   accessToken = (await parse<{ access_token: string }>(res)).access_token;

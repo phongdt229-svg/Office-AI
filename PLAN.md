@@ -17,7 +17,7 @@ Nguồn: `ai_marketing_office.md` (PRD). Lập ngày 31/12/2026.
 Làm khác plan:
 - Giao diện ưu tiên **desktop** (menu trái, nhiều cột) thay vì mobile-first như PRD, theo yêu cầu của bạn; màn hình hẹp vẫn có thanh đáy.
 - Pipeline là các bước Celery thường, không dùng LangGraph (chờ duyệt chỉ là một trạng thái).
-- Văn phòng cập nhật bằng cách hỏi lại mỗi 3 giây, chưa dùng WebSocket; chưa có hiệu ứng chuyển giao việc.
+- Văn phòng nhận cập nhật qua SSE thay vì WebSocket (dữ liệu chỉ đi một chiều); máy chủ đọc database mỗi giây.
 - Nhân vật 3D dựng từ khối cơ bản, chưa có model `.glb`.
 - File lưu trên đĩa (`storage/`), chưa dùng S3/R2.
 
@@ -27,7 +27,7 @@ Chưa làm:
 - [ ] Tự lấy, trả lời, ẩn bình luận trên nền tảng (hiện dán tay, chỉ gợi ý)
 - [x] Video quay thật của sản phẩm, logo, nhạc nền
 - [x] Cảnh báo 80% hạn mức, gợi ý model, chi phí theo phòng ban, sửa phòng ban
-- [ ] Phân vai nhiều nhân viên theo từng bước (để có chuyển giao việc), WebSocket
+- [x] Phân vai nhân viên theo từng bước, hiệu ứng chuyển giao việc, cập nhật realtime
 - [x] Quản lý thành viên, đổi mật khẩu, giới hạn đăng nhập sai, test E2E
 - [x] Test E2E trong CI (chưa xác nhận chạy xanh trên GitHub)
 - [ ] Deploy staging, tải thử

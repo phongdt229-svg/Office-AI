@@ -101,20 +101,27 @@ class Pipeline:
         self.db = db
         self.content = content
         self.workspace_id = content.workspace_id
-        self.agent = self._agent(agent_id)
+        self.writer, self.producer, self.editor = self._team(agent_id)
+        self.agent: Agent | None = None  # người đang làm bước hiện tại
         self.kit = db.scalar(select(BrandKit).where(BrandKit.workspace_id == self.workspace_id))
         self.product = db.get(Product, content.product_id) if content.product_id else None
 
-    def _agent(self, agent_id) -> Agent | None:
-        query = (
+    def _team(self, agent_id) -> tuple[Agent | None, Agent | None, Agent | None]:
+        """Người viết, người làm hình và giọng, người dựng. Thiếu vai thì người trước làm luôn."""
+        agents = self.db.scalars(
             select(Agent)
             .join(Department)
             .where(Department.workspace_id == self.workspace_id)
             .order_by(Agent.created_at)
-        )
-        if agent_id:
-            query = query.where(Agent.id == agent_id)
-        return self.db.scalar(query.limit(1))
+        ).all()
+
+        def pick(role, fallback):
+            return next((a for a in agents if a.pipeline_role == role), fallback)
+
+        chosen = next((a for a in agents if a.id == agent_id), None)
+        writer = chosen or pick("writer", agents[0] if agents else None)
+        producer = pick("media", writer)
+        return writer, producer, pick("editor", producer)
 
     def call(self, model: str, estimate: Usage, request):
         return ai.call(
@@ -127,9 +134,13 @@ class Pipeline:
             agent_id=self.agent.id if self.agent else None,
         )
 
-    def step(self, name: str, action: str, work):
+    def step(self, name: str, agent: Agent | None, action: str, work):
+        if self.agent and agent is not self.agent:  # chuyển giao: người trước rảnh tay
+            self.agent.status, self.agent.current_action = "idle", "idle"
+        self.agent = agent
         record = RunStep(
             run_id=self.content.run_id,
+            agent_id=agent.id if agent else None,
             step_type=name,
             status="running",
             started_at=datetime.now(UTC),
@@ -275,28 +286,39 @@ class Pipeline:
 
         return self.asset(index, "image", input_hash(settings.image_model, prompt), make)
 
-    def render(self) -> None:
+    def checked_script(self) -> Script:
         script = Script.model_validate(self.content.script_json)
         # Danh sách từ cấm có thể đã đổi sau khi viết kịch bản
         if found := find_banned(script, self.kit.banned_keywords if self.kit else []):
             raise PipelineError(f"Kịch bản chứa từ cấm: {', '.join(found)}")
+        return script
+
+    def scene_inputs(self, index: int, scene: Scene) -> tuple[Path, Path]:
+        """Giọng đọc và hình của một cảnh; đã có thì dùng lại, không tính tiền lần nữa."""
         dictionary = self.kit.pronunciation_dict if self.kit else {}
+        spoken = apply_pronunciation(scene.voiceover_text, dictionary)
+
+        def make_audio():
+            data = self.call(
+                settings.tts_model,
+                Usage(input=estimate_tokens(spoken), output=len(spoken) * 3),
+                lambda p, m: p.speech(m, spoken),
+            )
+            return storage.save(self.workspace_id, "scenes", ".wav", data)
+
+        audio_hash = input_hash(settings.tts_model, settings.tts_voice, spoken)
+        audio = self.asset(index, "audio", audio_hash, make_audio)
+        return audio, self.scene_image(index, scene)
+
+    def make_media(self) -> None:
+        for index, scene in enumerate(self.checked_script().scenes):
+            self.scene_inputs(index, scene)
+
+    def render(self) -> None:
         clips = []
         logo = storage.path_of(self.kit.logo_url) if self.kit and self.kit.logo_url else None
-        for index, scene in enumerate(script.scenes):
-            spoken = apply_pronunciation(scene.voiceover_text, dictionary)
-
-            def make_audio(spoken=spoken):
-                data = self.call(
-                    settings.tts_model,
-                    Usage(input=estimate_tokens(spoken), output=len(spoken) * 3),
-                    lambda p, m: p.speech(m, spoken),
-                )
-                return storage.save(self.workspace_id, "scenes", ".wav", data)
-
-            audio_hash = input_hash(settings.tts_model, settings.tts_voice, spoken)
-            audio = self.asset(index, "audio", audio_hash, make_audio)
-            image = self.scene_image(index, scene)
+        for index, scene in enumerate(self.checked_script().scenes):
+            audio, image = self.scene_inputs(index, scene)
 
             def make_clip(image=image, audio=audio, line=scene.voiceover_text):
                 key, path = storage.new_path(self.workspace_id, "scenes", ".mp4")
@@ -330,9 +352,12 @@ def produce(db: Session, content_id: uuid.UUID, agent_id: uuid.UUID | None = Non
     run_id, workspace_id, topic = content.run_id, content.workspace_id, content.topic
     try:
         if content.script_json is None:
-            pipeline.step("dedupe", "Đang kiểm tra ý tưởng", pipeline.check_duplicate)
-            pipeline.step("script", "Đang viết kịch bản", pipeline.write_script)
-        pipeline.step("render", "Đang dựng video", pipeline.render)
+            writer = pipeline.writer
+            pipeline.step("dedupe", writer, "Đang kiểm tra ý tưởng", pipeline.check_duplicate)
+            pipeline.step("script", writer, "Đang viết kịch bản", pipeline.write_script)
+        producer, editor = pipeline.producer, pipeline.editor
+        pipeline.step("media", producer, "Đang làm hình và giọng đọc", pipeline.make_media)
+        pipeline.step("render", editor, "Đang dựng video", pipeline.render)
     except ai.BudgetExceeded as e:
         finish(db, run_id, "paused_budget")
         pipeline.set_agent("budget_paused", "idle")
