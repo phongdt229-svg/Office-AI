@@ -5,7 +5,7 @@
 
 ## Chạy local (PowerShell)
 
-Cần Python 3.12, Node 24, Docker Desktop.
+Cần Python 3.12, Node 24, Docker Desktop, FFmpeg (có trong PATH).
 
 Lần đầu:
 
@@ -25,7 +25,22 @@ Hằng ngày, mỗi lệnh một terminal:
 ```powershell
 cd apps/api; .venv\Scripts\uvicorn app.main:app --reload   # http://127.0.0.1:8000/api/docs
 cd apps/web; npm run dev                                    # http://localhost:3000
+cd apps/api; .venv\Scripts\celery -A app.worker.celery worker --pool=solo   # dựng video, đăng bài
+cd apps/api; .venv\Scripts\celery -A app.worker.celery beat                  # lịch tự động
+cd apps/api; .venv\Scripts\python -m app.telegram_bot                        # nếu dùng Telegram
 ```
+
+Sau khi kéo code mới: `docker compose up -d`, `pip install -r requirements.txt`, `alembic upgrade head`, `npm install`.
+
+## Dùng dịch vụ thật (điền vào `.env`, rồi khởi động lại API và worker)
+
+| Biến | Tác dụng | Để trống / false |
+|---|---|---|
+| `GEMINI_API_KEY` | Gọi Gemini thật | Giả lập: video nền màu, không tiếng |
+| `TELEGRAM_BOT_TOKEN` | Thông báo và nút Duyệt/Huỷ | Không gửi |
+| `PUBLISH_LIVE=true` | Đăng thật lên Facebook/TikTok | Đăng giả lập |
+
+Gọi Gemini, Telegram, Facebook, TikTok thật **chưa được thử**. Nên đặt hạn mức thấp ở tab Chi phí trước lần chạy đầu.
 
 ## Kiểm tra
 

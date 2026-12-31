@@ -1,0 +1,141 @@
+"use client";
+
+import { type FormEvent, useState } from "react";
+import { card, ErrorText, primary, secondary, Sheet } from "@/components/ui";
+import { send, useAction, useLoad } from "@/lib/hooks";
+import { useMe } from "../layout";
+import { Playground } from "./playground";
+
+type Department = { id: string; name: string; description: string | null; color_theme: string };
+type Agent = {
+  id: string;
+  department_id: string;
+  name: string;
+  role_title: string;
+  system_prompt: string;
+  model_name: string;
+  status: string;
+};
+
+const MODEL_LABELS: Record<string, string> = {
+  "gemini-3.5-flash-lite": "Nhanh, tiết kiệm",
+  "gemini-3.8-flash": "Suy nghĩ kỹ, tốn hơn",
+};
+
+export default function StaffPage() {
+  const base = `/workspaces/${useMe().workspaces[0].id}`;
+  const departments = useLoad<Department[]>(`${base}/departments`);
+  const agents = useLoad<Agent[]>(`${base}/agents`);
+  const models = useLoad<string[]>(`${base}/models`);
+  const action = useAction();
+  const [editing, setEditing] = useState<Partial<Agent> | null>(null);
+
+  async function addDepartment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const body = Object.fromEntries(new FormData(form));
+    if (await action.run(() => send(`${base}/departments`, "POST", body))) {
+      form.reset();
+      departments.reload();
+    }
+  }
+
+  async function saveAgent(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const body = Object.fromEntries(new FormData(event.currentTarget));
+    const path = editing?.id ? `${base}/agents/${editing.id}` : `${base}/agents`;
+    if (await action.run(() => send(path, editing?.id ? "PUT" : "POST", body))) {
+      setEditing(null);
+      agents.reload();
+    }
+  }
+
+  async function remove(path: string, question: string) {
+    if (!window.confirm(question)) return;
+    if (await action.run(() => send(path, "DELETE"))) {
+      setEditing(null);
+      departments.reload();
+      agents.reload();
+    }
+  }
+
+  return (
+    <section className="flex flex-col gap-4">
+      <h1 className="text-2xl font-bold">Nhân sự</h1>
+      <ErrorText>{departments.error || agents.error || (!editing ? action.error : "")}</ErrorText>
+      <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+      {departments.data?.map((d) => (
+        <div key={d.id} className={card}>
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold" style={{ color: d.color_theme }}>{d.name}</h2>
+            <button
+              type="button"
+              className="text-sm text-red-600"
+              onClick={() => remove(`${base}/departments/${d.id}`, `Xoá phòng "${d.name}" và toàn bộ nhân sự trong đó?`)}
+            >
+              Xoá phòng
+            </button>
+          </div>
+          <ul className="my-2 divide-y divide-slate-100">
+            {agents.data?.filter((a) => a.department_id === d.id).map((a) => (
+              <li key={a.id}>
+                <button type="button" onClick={() => setEditing(a)} className="w-full py-3 text-left">
+                  <span className="font-medium">{a.name}</span>
+                  <span className="text-sm text-slate-500"> · {a.role_title}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="text-blue-700" onClick={() => setEditing({ department_id: d.id })}>
+            + Thêm nhân viên
+          </button>
+        </div>
+      ))}
+      </div>
+      <form onSubmit={addDepartment} className="flex max-w-xl gap-2">
+        <input name="name" placeholder="Tên phòng ban mới" required maxLength={100} className="field" />
+        <button disabled={action.busy} className={primary}>Thêm</button>
+      </form>
+
+      {editing && (
+        <Sheet title={editing.id ? "Hồ sơ nhân viên" : "Nhân viên mới"} onClose={() => setEditing(null)}>
+          <form onSubmit={saveAgent} className="flex flex-col gap-3">
+            <input type="hidden" name="department_id" value={editing.department_id} />
+            <input name="name" placeholder="Tên" defaultValue={editing.name} required className="field" />
+            <input name="role_title" placeholder="Chức danh" defaultValue={editing.role_title} required className="field" />
+            <label className="text-sm text-slate-600">
+              Kỹ năng và tính cách
+              <textarea name="system_prompt" rows={5} defaultValue={editing.system_prompt} required className="field" />
+            </label>
+            <label className="text-sm text-slate-600">
+              Mức độ chi tiêu
+              {models.data && (
+                <select name="model_name" defaultValue={editing.model_name} className="field">
+                  {models.data.map((m) => (
+                    <option key={m} value={m}>{MODEL_LABELS[m] ?? m}</option>
+                  ))}
+                </select>
+              )}
+            </label>
+            <ErrorText>{action.error}</ErrorText>
+            <button disabled={action.busy} className={primary}>Lưu</button>
+            {editing.id && (
+              <button type="button" className={secondary} onClick={() => remove(`${base}/agents/${editing.id}`, "Xoá nhân viên này?")}>
+                Xoá nhân viên
+              </button>
+            )}
+          </form>
+          {editing.id && (
+            <Playground
+              path={`${base}/agents/${editing.id}`}
+              onRollback={() => {
+                setEditing(null);
+                agents.reload();
+              }}
+            />
+          )}
+        </Sheet>
+      )}
+    </section>
+  );
+}

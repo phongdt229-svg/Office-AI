@@ -1,0 +1,335 @@
+"""Pipeline: chống trùng -> kịch bản -> giọng đọc + hình -> ghép video -> chờ duyệt."""
+
+import hashlib
+import json
+import logging
+import re
+import uuid
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from pydantic import BaseModel, Field, ValidationError
+from sqlalchemy import func, select, text, update
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.models import (
+    Agent,
+    Analytics,
+    BrandKit,
+    ContentItem,
+    Department,
+    Product,
+    RunStep,
+    SceneAsset,
+    Workflow,
+    WorkflowRun,
+)
+from app.services import ai, media, storage, telegram
+from app.services.providers import ProviderError, Usage, estimate_tokens
+
+log = logging.getLogger(__name__)
+# Khoảng cách cosine nhỏ hơn ngưỡng này coi là trùng ý tưởng
+DUPLICATE_DISTANCE = 0.08
+
+
+class PipelineError(Exception):
+    pass
+
+
+class Scene(BaseModel):
+    visual_prompt: str = Field(min_length=1, max_length=1000)
+    voiceover_text: str = Field(min_length=1, max_length=600)
+    duration_sec: float = Field(gt=0, le=60)
+
+
+class Script(BaseModel):
+    hook: str
+    scenes: list[Scene] = Field(min_length=1, max_length=8)
+    caption: str = Field(max_length=2000)
+    hashtags: list[str] = Field(max_length=15)
+
+
+def find_banned(script: Script, banned: list[str]) -> list[str]:
+    spoken = [s.voiceover_text for s in script.scenes]
+    content = " ".join([script.hook, script.caption, *script.hashtags, *spoken]).lower()
+    return [
+        word
+        for word in banned
+        if word.strip() and re.search(rf"(?<!\w){re.escape(word.strip().lower())}(?!\w)", content)
+    ]
+
+
+def apply_pronunciation(line: str, dictionary: dict[str, str]) -> str:
+    """Chỉ áp dụng cho giọng đọc, phụ đề giữ nguyên chữ gốc."""
+    if not dictionary:
+        return line
+    lookup = {k.lower(): v for k, v in dictionary.items() if k}
+    pattern = "|".join(re.escape(k) for k in sorted(lookup, key=len, reverse=True))
+    return re.sub(
+        rf"(?<!\w)({pattern})(?!\w)", lambda m: lookup[m[1].lower()], line, flags=re.IGNORECASE
+    )
+
+
+def input_hash(*parts: str) -> str:
+    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
+
+
+def create_run(
+    db: Session, workspace_id: uuid.UUID, topic: str, product_id=None, triggered_by="manual"
+) -> ContentItem:
+    workflow = db.scalar(select(Workflow).where(Workflow.workspace_id == workspace_id).limit(1))
+    if workflow is None:
+        workflow = Workflow(workspace_id=workspace_id, name="Sản xuất video")
+        db.add(workflow)
+        db.flush()
+    run = WorkflowRun(workflow_id=workflow.id, triggered_by=triggered_by)
+    db.add(run)
+    db.flush()
+    item = ContentItem(workspace_id=workspace_id, run_id=run.id, topic=topic, product_id=product_id)
+    db.add(item)
+    db.commit()
+    return item
+
+
+class Pipeline:
+    def __init__(self, db: Session, content: ContentItem, agent_id: uuid.UUID | None):
+        self.db = db
+        self.content = content
+        self.workspace_id = content.workspace_id
+        self.agent = self._agent(agent_id)
+        self.kit = db.scalar(select(BrandKit).where(BrandKit.workspace_id == self.workspace_id))
+        self.product = db.get(Product, content.product_id) if content.product_id else None
+
+    def _agent(self, agent_id) -> Agent | None:
+        query = (
+            select(Agent)
+            .join(Department)
+            .where(Department.workspace_id == self.workspace_id)
+            .order_by(Agent.created_at)
+        )
+        if agent_id:
+            query = query.where(Agent.id == agent_id)
+        return self.db.scalar(query.limit(1))
+
+    def call(self, model: str, estimate: Usage, request):
+        return ai.call(
+            self.db,
+            self.workspace_id,
+            model,
+            estimate,
+            request,
+            run_id=self.content.run_id,
+            agent_id=self.agent.id if self.agent else None,
+        )
+
+    def step(self, name: str, action: str, work):
+        record = RunStep(
+            run_id=self.content.run_id,
+            step_type=name,
+            status="running",
+            started_at=datetime.now(UTC),
+        )
+        self.db.add(record)
+        self.set_agent("working", action)
+        try:
+            work()
+        except Exception as e:
+            self.db.rollback()
+            record.status, record.error_message = "failed", str(e)[:500]
+            record.completed_at = datetime.now(UTC)
+            self.db.add(record)
+            self.db.commit()
+            raise
+        record.status, record.completed_at = "completed", datetime.now(UTC)
+        self.db.commit()
+
+    def set_agent(self, status: str, action: str) -> None:
+        if self.agent:
+            self.agent.status, self.agent.current_action = status, action
+        self.db.commit()
+
+    def check_duplicate(self) -> None:
+        topic = self.content.topic
+        vector = self.call(
+            settings.embed_model,
+            Usage(input=estimate_tokens(topic)),
+            lambda p, model: p.embed(model, topic),
+        )
+        params = {"v": str(vector), "w": self.workspace_id, "id": self.content.id}
+        distance = self.db.scalar(
+            text(
+                "SELECT min(idea_embedding <=> CAST(:v AS vector)) FROM content_items "
+                "WHERE workspace_id = :w AND id <> :id AND approval_status <> 'rejected' "
+                "AND video_url IS NOT NULL"
+            ),
+            params,
+        )
+        if distance is not None and distance < DUPLICATE_DISTANCE:
+            raise PipelineError("Chủ đề này trùng với nội dung đã làm")
+        self.db.execute(
+            text("UPDATE content_items SET idea_embedding = CAST(:v AS vector) WHERE id = :id"),
+            params,
+        )
+
+    def build_prompt(self) -> str:
+        parts = [
+            self.agent.system_prompt
+            if self.agent
+            else "Bạn là biên kịch video ngắn cho TikTok và Facebook Reels.",
+            "Viết kịch bản tiếng Việt gồm 3 đến 5 cảnh, mỗi cảnh 3 đến 8 giây. "
+            "visual_prompt mô tả hình ảnh không có chữ.",
+        ]
+        if self.kit:
+            parts.append(f"Thương hiệu: {self.kit.brand_name}. Giọng văn: {self.kit.tone_of_voice}")
+            if self.kit.banned_keywords:
+                parts.append("Tuyệt đối không dùng: " + ", ".join(self.kit.banned_keywords))
+        if self.product:
+            p = self.product
+            parts.append(
+                f"Sản phẩm: {p.name}. Giá: {p.price}. Điểm mạnh: {p.usp}. "
+                f"Ưu đãi: {p.promotion_info}. Chỉ dùng thông tin này, không bịa thêm."
+            )
+        best = self.db.execute(
+            select(ContentItem.script_json)
+            .join(Analytics, Analytics.content_id == ContentItem.id)
+            .where(
+                ContentItem.workspace_id == self.workspace_id,
+                Analytics.synced_at >= datetime.now(UTC) - timedelta(days=7),
+                Analytics.views > 0,
+            )
+            .group_by(ContentItem.id)
+            .order_by(func.sum(Analytics.views).desc())
+            .limit(5)
+        ).scalars()
+        hooks = [script["hook"] for script in best if script]
+        if hooks:
+            parts.append("Câu mở đầu hiệu quả gần đây, học cách viết: " + " | ".join(hooks))
+        parts.append(f"CHỦ ĐỀ: {self.content.topic}")
+        return "\n".join(parts)
+
+    def write_script(self) -> None:
+        model = self.agent.model_name if self.agent else settings.text_model
+        prompt = self.build_prompt()
+        banned = self.kit.banned_keywords if self.kit else []
+        for _ in range(2):
+            data = self.call(
+                model,
+                Usage(input=estimate_tokens(prompt), output=2500),
+                lambda p, m, prompt=prompt: p.json_text(m, prompt, Script.model_json_schema()),
+            )
+            try:
+                script = Script.model_validate(data)
+            except ValidationError as e:
+                raise PipelineError("Kịch bản AI trả về sai định dạng") from e
+            found = find_banned(script, banned)
+            if not found:
+                break
+            prompt += f"\nBản trước dùng từ cấm ({', '.join(found)}). Viết lại."
+        else:
+            raise PipelineError(f"Kịch bản chứa từ cấm: {', '.join(found)}")
+        self.content.script_json = script.model_dump()
+        self.content.caption = script.caption
+        self.content.hashtags = script.hashtags
+
+    def asset(self, index: int, kind: str, key_hash: str, make) -> Path:
+        """Dùng lại file nếu đầu vào không đổi."""
+        row = self.db.scalar(
+            select(SceneAsset).where(
+                SceneAsset.content_id == self.content.id,
+                SceneAsset.scene_index == index,
+                SceneAsset.asset_type == kind,
+            )
+        )
+        if row and row.input_hash == key_hash and storage.path_of(row.url).is_file():
+            return storage.path_of(row.url)
+        key = make()
+        if row is None:
+            row = SceneAsset(content_id=self.content.id, scene_index=index, asset_type=kind)
+            self.db.add(row)
+        row.url, row.input_hash = key, key_hash
+        self.db.commit()
+        return storage.path_of(key)
+
+    def scene_image(self, index: int, scene: Scene) -> Path:
+        photos = [
+            k
+            for k in (self.product.media_assets if self.product else [])
+            if k.endswith((".jpg", ".png", ".webp"))
+        ]
+        if photos:  # ảnh thật của sản phẩm: đẹp hơn và không tốn tiền
+            return storage.path_of(photos[index % len(photos)])
+        prompt = f"{scene.visual_prompt}. Ảnh dọc, không có chữ."
+
+        def make():
+            data = self.call(
+                settings.image_model,
+                Usage(input=estimate_tokens(prompt), output=1300),
+                lambda p, m: p.image(m, prompt),
+            )
+            return storage.save(self.workspace_id, "scenes", ".png", data)
+
+        return self.asset(index, "image", input_hash(settings.image_model, prompt), make)
+
+    def render(self) -> None:
+        script = Script.model_validate(self.content.script_json)
+        dictionary = self.kit.pronunciation_dict if self.kit else {}
+        clips = []
+        for index, scene in enumerate(script.scenes):
+            spoken = apply_pronunciation(scene.voiceover_text, dictionary)
+
+            def make_audio(spoken=spoken):
+                data = self.call(
+                    settings.tts_model,
+                    Usage(input=estimate_tokens(spoken), output=len(spoken) * 3),
+                    lambda p, m: p.speech(m, spoken),
+                )
+                return storage.save(self.workspace_id, "scenes", ".wav", data)
+
+            audio_hash = input_hash(settings.tts_model, settings.tts_voice, spoken)
+            audio = self.asset(index, "audio", audio_hash, make_audio)
+            image = self.scene_image(index, scene)
+
+            def make_clip(image=image, audio=audio, line=scene.voiceover_text):
+                key, path = storage.new_path(self.workspace_id, "scenes", ".mp4")
+                media.render_scene(image, audio, line, path)
+                return key
+
+            clip_hash = input_hash(image.name, audio.name, scene.voiceover_text)
+            clips.append(self.asset(index, "clip", clip_hash, make_clip))
+        key, path = storage.new_path(self.workspace_id, "videos", ".mp4")
+        media.concat(clips, path)
+        self.content.video_url = key
+
+
+def finish(db: Session, run_id: uuid.UUID, status: str) -> None:
+    db.execute(update(WorkflowRun).where(WorkflowRun.id == run_id).values(status=status))
+    db.commit()
+
+
+def produce(db: Session, content_id: uuid.UUID, agent_id: uuid.UUID | None = None) -> None:
+    content = db.get(ContentItem, content_id)
+    if content is None:
+        return
+    pipeline = Pipeline(db, content, agent_id)
+    run_id, workspace_id, topic = content.run_id, content.workspace_id, content.topic
+    try:
+        if content.script_json is None:
+            pipeline.step("dedupe", "Đang kiểm tra ý tưởng", pipeline.check_duplicate)
+            pipeline.step("script", "Đang viết kịch bản", pipeline.write_script)
+        pipeline.step("render", "Đang dựng video", pipeline.render)
+    except ai.BudgetExceeded as e:
+        finish(db, run_id, "paused_budget")
+        pipeline.set_agent("budget_paused", "idle")
+        telegram.notify(db, workspace_id, f"⛔ Tạm dừng '{topic}': {e}")
+        return
+    except Exception as e:
+        log.exception("Pipeline lỗi cho content %s", content_id)
+        finish(db, run_id, "failed")
+        pipeline.set_agent("error", "idle")
+        if not isinstance(e, PipelineError | ProviderError | media.MediaError):
+            raise
+        return
+    finish(db, run_id, "waiting_approval")
+    pipeline.set_agent("waiting_approval", "idle")
+    telegram.notify(db, workspace_id, f"🎬 Video '{topic}' đã xong, chờ duyệt.", content_id)

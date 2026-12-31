@@ -2,6 +2,33 @@
 
 Nguồn: `ai_marketing_office.md` (PRD). Lập ngày 31/12/2026.
 
+## 0. Tiến độ (31/12/2026)
+
+Đã có code và test tự động; phần gọi dịch vụ ngoài chạy giả lập.
+
+| Phần | Trạng thái |
+|---|---|
+| V1: đăng nhập, phân quyền, CRUD, Brand Kit, sản phẩm, chi phí, pipeline video, duyệt bài | Xong |
+| V2: lịch tự động, lịch nội dung, văn phòng 2D/3D, vòng lặp tự học | Xong bản cơ bản |
+| V3: phiên bản prompt, playground, audit log | Xong bản cơ bản |
+| Gemini, Telegram, đăng Facebook/TikTok thật | Đã viết, **chưa thử** (cần khoá/token) |
+
+Làm khác plan:
+- Giao diện ưu tiên **desktop** (menu trái, nhiều cột) thay vì mobile-first như PRD, theo yêu cầu của bạn; màn hình hẹp vẫn có thanh đáy.
+- Pipeline là các bước Celery thường, không dùng LangGraph (chờ duyệt chỉ là một trạng thái).
+- Văn phòng cập nhật bằng cách hỏi lại mỗi 3 giây, chưa dùng WebSocket; chưa có hiệu ứng chuyển giao việc.
+- Nhân vật 3D dựng từ khối cơ bản, chưa có model `.glb`.
+- File lưu trên đĩa (`storage/`), chưa dùng S3/R2.
+
+Chưa làm:
+- [ ] Kết nối kênh bằng OAuth (hiện dán token tay), tự gia hạn token
+- [ ] Tự kéo chỉ số từ TikTok/Facebook (hiện nhập tay), ROI theo doanh thu
+- [ ] Tự lấy, trả lời, ẩn bình luận trên nền tảng (hiện dán tay, chỉ gợi ý)
+- [ ] Ghép video thật và nhạc nền (hiện chỉ dùng ảnh)
+- [ ] Sửa/xoá thành viên workspace, đổi mật khẩu, giới hạn số lần đăng nhập sai
+- [ ] Test E2E tự động, deploy staging, tải thử
+- [ ] Hồ sơ app TikTok và Meta (bạn nộp)
+
 ## 1. Cần chốt trước khi code
 
 ### 1.1. Thay đổi bên ngoài so với PRD

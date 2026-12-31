@@ -14,6 +14,24 @@ class Settings(BaseSettings):
     access_token_minutes: int = 15
     refresh_token_days: int = 30
     cookie_secure: bool = False
+    # Để trống: dùng bộ giả lập, không gọi Gemini
+    gemini_api_key: str = ""
+    text_model: str = "gemini-3.5-flash-lite"
+    deep_model: str = "gemini-3.8-flash"
+    tts_model: str = "gemini-3.8-flash-lite-tts"
+    tts_voice: str = "Kore"
+    image_model: str = "gemini-nano-banana-3"
+    embed_model: str = "gemini-embedding-2"
+    storage_dir: Path = ROOT / "storage"
+    redis_url: str = "redis://127.0.0.1:6380/0"
+    # true: chạy tác vụ ngay trong tiến trình API, không cần worker
+    tasks_eager: bool = False
+    telegram_bot_token: str = ""
+    # Khoá mã hoá token mạng xã hội; để trống thì suy ra từ JWT_SECRET
+    token_encryption_key: str = ""
+    facebook_api_version: str = "v25.0"
+    # Chỉ đăng thật khi bật; mặc định mọi lần đăng đều là giả lập
+    publish_live: bool = False
 
 
 settings = Settings()

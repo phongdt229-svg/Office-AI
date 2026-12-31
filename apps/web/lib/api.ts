@@ -10,7 +10,7 @@ export type Me = {
 
 async function send(path: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers);
-  if (init.body) headers.set("Content-Type", "application/json");
+  if (typeof init.body === "string") headers.set("Content-Type", "application/json");
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
   return fetch(`/api${path}`, { ...init, headers });
 }
@@ -53,6 +53,14 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   let res = await send(path, init);
   if (res.status === 401 && (await refresh())) res = await send(path, init);
   return parse<T>(res);
+}
+
+// Thẻ video/img không gửi được Authorization nên tải về thành blob URL
+export async function fileUrl(path: string) {
+  let res = await send(path);
+  if (res.status === 401 && (await refresh())) res = await send(path);
+  if (!res.ok) throw new ApiError(res.status, "Không tải được file");
+  return URL.createObjectURL(await res.blob());
 }
 
 export async function authenticate(path: "/auth/login" | "/auth/register", body: object) {

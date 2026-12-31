@@ -7,10 +7,25 @@ import { api, ApiError, type Me } from "@/lib/api";
 
 const TABS = [
   { href: "/", label: "Trang chủ", icon: "🏠" },
-  { href: "/office", label: "Văn phòng 3D", icon: "🏢" },
+  { href: "/office", label: "Văn phòng", icon: "🏢" },
   { href: "/review", label: "Duyệt bài", icon: "✅" },
   { href: "/staff", label: "Nhân sự", icon: "👥" },
   { href: "/costs", label: "Chi phí", icon: "💰" },
+];
+
+const MENU = [
+  { href: "/", label: "Tổng quan", icon: "🏠" },
+  { href: "/office", label: "Văn phòng", icon: "🏢" },
+  { href: "/review", label: "Duyệt bài", icon: "✅" },
+  { href: "/calendar", label: "Lịch nội dung", icon: "🗓️" },
+  { href: "/analytics", label: "Hiệu quả", icon: "📈" },
+  { href: "/community", label: "Bình luận", icon: "💬" },
+  { href: "/staff", label: "Nhân sự", icon: "👥" },
+  { href: "/brand", label: "Thương hiệu", icon: "🎨" },
+  { href: "/products", label: "Sản phẩm", icon: "📦" },
+  { href: "/costs", label: "Chi phí", icon: "💰" },
+  { href: "/settings", label: "Tự động hoá", icon: "⚙️" },
+  { href: "/audit", label: "Nhật ký", icon: "📜" },
 ];
 
 const MeContext = createContext<Me | null>(null);
@@ -35,8 +50,25 @@ export default function MainLayout({ children }: { children: ReactNode }) {
 
   return (
     <MeContext.Provider value={me}>
-      <main className="mx-auto max-w-2xl p-4 pb-24">{children}</main>
-      <nav className="fixed inset-x-0 bottom-0 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]">
+      <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col gap-1 overflow-y-auto border-r border-slate-200 bg-white p-3 lg:flex">
+        <p className="px-3 py-2 text-lg font-bold text-blue-700">AI Marketing Office</p>
+        {MENU.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={pathname === item.href ? "page" : undefined}
+            className="flex items-center gap-3 rounded-lg px-3 py-2 text-slate-600 hover:bg-slate-100 aria-[current=page]:bg-blue-50 aria-[current=page]:font-semibold aria-[current=page]:text-blue-700"
+          >
+            <span aria-hidden>{item.icon}</span>
+            {item.label}
+          </Link>
+        ))}
+        <p className="mt-auto truncate px-3 pt-4 text-sm text-slate-500">{me.full_name}</p>
+      </aside>
+      <main className="p-4 pb-24 lg:ml-60 lg:p-8">
+        <div className="mx-auto max-w-7xl">{children}</div>
+      </main>
+      <nav className="fixed inset-x-0 bottom-0 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
         <ul className="mx-auto grid max-w-2xl grid-cols-5">
           {TABS.map((tab) => (
             <li key={tab.href}>
