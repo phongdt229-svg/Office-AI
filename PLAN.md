@@ -1,0 +1,145 @@
+# Kế hoạch triển khai: AI Marketing Office
+
+Nguồn: `ai_marketing_office.md` (PRD). Lập ngày 31/12/2026.
+
+## 1. Cần chốt trước khi code
+
+### 1.1. Thay đổi bên ngoài so với PRD
+
+| PRD ghi | Hiện trạng | Đề xuất |
+|---|---|---|
+| Gemini 2.5 Flash | Ngừng từ 01/12/2026, request tự chuyển sang model mới | `gemini-3.5-flash-lite` |
+| Gemini 2.5 Pro | Như trên | `gemini-3.8-flash` (hoặc `gemini-4-carbon` cho việc cần suy luận sâu) |
+| Veo | Đã deprecated | `gemini-omni-1.2-flash` |
+| TTS | Có hỗ trợ tiếng Việt | `gemini-3.8-flash-tts` hoặc `gemini-3.8-flash-lite-tts` |
+| `vector(768)` | Vẫn dùng được | `gemini-embedding-2` với `output_dimensionality=768` |
+
+Tên model và đơn giá để trong cấu hình/DB, không viết cứng trong code.
+
+Nguồn: [deprecations](https://ai.google.dev/gemini-api/docs/deprecations), [models](https://ai.google.dev/gemini-api/docs/models), [speech](https://ai.google.dev/gemini-api/docs/speech-generation).
+
+### 1.2. Rủi ro ngoài tầm code (làm hồ sơ từ tuần 1)
+
+- **TikTok:** app chưa qua audit chỉ đăng được ở chế độ riêng tư, tài khoản đăng cũng phải để private, tối đa 5 người dùng/24h ([guidelines](https://developers.tiktok.com/doc/content-sharing-guidelines)).
+- **Facebook:** quyền đăng video lên Page cần App Review ([Video API](https://developers.facebook.com/docs/video-api/overview)).
+- Trong lúc chờ duyệt: cho tải MP4 + caption để đăng tay.
+- **Chi phí video AI:** mức *0.15–0.45$/video* trong PRD khó đạt nếu sinh video bằng AI (giá Veo trước đây theo nguồn bên thứ ba: 0.05–0.40$/giây; giá model mới chưa kiểm tra). Mặc định nên dựng từ ảnh/video thật + ảnh AI + TTS bằng FFmpeg; video AI là tuỳ chọn theo từng cảnh.
+
+### 1.3. Chỗ PRD cần sửa
+
+**Lộ trình:** V1 có "render lại từng cảnh" và Telegram báo "video render xong", nhưng FFmpeg lại xếp ở V2. Plan này đưa **ghép video cơ bản vào V1**; V2 làm phần nâng cao.
+
+**Database** (bổ sung ngay trong migration đầu tiên):
+
+| Vấn đề | Cách sửa |
+|---|---|
+| Không lưu trạng thái từng bước/cảnh, nên không render lại riêng được | Thêm `run_steps` và `scene_assets` (audio, hình, clip, hash đầu vào) |
+| Yêu cầu refresh cookie nhưng không có bảng lưu | Thêm `refresh_tokens` (hash, hết hạn, thu hồi) |
+| Không có nơi lưu chat Telegram | Thêm `notification_channels` |
+| Đơn giá `DECIMAL(12,8)` theo từng token bị làm tròn (vd. 0.075$/1M) | Lưu giá theo **1 triệu đơn vị** |
+| `ai_agents.status` không diễn tả được chờ duyệt, vượt ngân sách | Thêm `waiting_approval`, `budget_paused` |
+| `workflow_runs.status` thiếu huỷ/từ chối | Thêm `cancelled`, `rejected` |
+| `approval_status` gộp duyệt và đăng, không có trạng thái đăng lỗi | Tách bảng `publications` (mỗi nền tảng một dòng) |
+| `schedules` không có múi giờ | Thêm `timezone`, mặc định `Asia/Ho_Chi_Minh` |
+| `external_comment_id` unique toàn cục | Đổi thành unique `(platform, external_comment_id)` |
+
+## 2. Kiến trúc
+
+Theo PRD: Next.js + Tailwind (PWA), FastAPI, **LangGraph** (chọn thay CrewAI vì cần tạm dừng chờ duyệt rồi chạy tiếp), Celery + Redis, PostgreSQL + pgvector, FFmpeg, lưu file S3/R2 (local dùng MinIO).
+
+Máy hiện có Python 3.12, Node 24, Docker, FFmpeg. PostgreSQL, Redis, MinIO và Celery worker chạy bằng Docker (Celery không hỗ trợ chính thức Windows). Không dùng Apache/MySQL của XAMPP.
+
+```
+Office-AI/
+├── apps/
+│   ├── web/                  # Next.js
+│   │   ├── app/(auth)/ , app/(main)/{home,office,review,agents,costs}
+│   │   └── components/ , lib/api/
+│   └── api/                  # FastAPI
+│       ├── app/
+│       │   ├── core/         # config, auth, phân quyền
+│       │   ├── models/ , schemas/ , routers/
+│       │   ├── services/     # gemini, cost, budget, media, telegram, publish
+│       │   ├── workflows/    # LangGraph
+│       │   └── workers/      # Celery tasks, beat
+│       ├── migrations/       # Alembic
+│       └── tests/
+├── docker-compose.yml
+└── .env.example
+```
+
+Nguyên tắc từ đầu:
+- Mọi lời gọi AI đi qua **một cổng duy nhất**: kiểm tra ngân sách → gọi → ghi `usage_logs`.
+- Mọi truy vấn lọc theo `workspace_id`.
+- Mỗi bước workflow chạy lại được mà không tính tiền hay đăng bài hai lần.
+- Token mạng xã hội được mã hoá; secret không commit.
+
+## 3. V1: MVP (4 tuần)
+
+### Tuần 1: Nền móng
+- [ ] Monorepo, Docker Compose, `.env.example`, CI chạy lint + test
+- [ ] Migration Alembic cho schema V1 (gồm mục 1.3)
+- [ ] Đăng ký/đăng nhập, JWT + refresh cookie HttpOnly, vai trò owner/admin/editor/viewer
+- [ ] Layout mobile-first, bottom nav 5 tab, PWA manifest
+- [ ] Nộp hồ sơ app TikTok và Meta
+
+**Xong khi:** đăng nhập được trên điện thoại; user workspace A không đọc được dữ liệu workspace B (có test).
+
+### Tuần 2: Dữ liệu nghiệp vụ và chi phí
+- [ ] CRUD phòng ban, agent (bottom sheet)
+- [ ] Brand Kit, từ điển phát âm, từ khoá cấm
+- [ ] Danh mục sản phẩm, upload media
+- [ ] Cổng gọi Gemini, `ai_model_pricing`, `usage_logs`
+- [ ] Budget cap ngày/tháng, kill-switch, ước tính trước khi chạy
+
+**Xong khi:** vượt hạn mức thì lời gọi bị chặn, kể cả khi nhiều worker chạy song song.
+
+### Tuần 3: Pipeline sản xuất
+- [ ] Workflow: ý tưởng → chống trùng (pgvector) → kịch bản JSON (`hook`, `scenes[]`, `visual_prompt`, `voiceover_text`, `duration_sec`) → kiểm tra từ cấm
+- [ ] TTS từng cảnh (áp dụng từ điển phát âm), ảnh từng cảnh
+- [ ] FFmpeg ghép MP4 dọc 9:16 kèm phụ đề tiếng Việt
+- [ ] Render lại đúng một cảnh
+
+**Xong khi:** nhập một từ khoá ra được MP4; sửa lời thoại một cảnh chỉ tốn tiền cảnh đó.
+
+### Tuần 4: Duyệt bài và hoàn thiện
+- [ ] Màn duyệt vuốt phải/trái, có cả nút bấm
+- [ ] Telegram: báo render xong, nút Duyệt/Huỷ, cảnh báo ngân sách (local dùng long polling)
+- [ ] Màn chi phí theo agent/phòng ban
+- [ ] Kiểm thử đầu-cuối, sửa lỗi, deploy staging
+
+Ở V1, "Duyệt" đánh dấu sẵn sàng đăng và cho tải file; đăng tự động làm ở V2.
+
+## 4. V2: Tự động hoá, 3D, ROI (4 tuần)
+
+| Tuần | Việc | Xong khi |
+|---|---|---|
+| 5 | Celery Beat theo múi giờ, Content Calendar tuần/tháng, ghép media gốc + nhạc nền | Lịch 07:00 tự tạo bài chờ duyệt, không chạy trùng |
+| 6 | Kết nối OAuth, đăng TikTok/Facebook, retry, cảnh báo token hết hạn | Đăng được lên tài khoản thử |
+| 7 | Văn phòng 3D (R3F) + WebSocket, 5 trạng thái, công tắc 2D/3D | Mượt trên điện thoại tầm trung; 3D chỉ tải khi bật |
+| 8 | Đồng bộ chỉ số, tính ROI, agent Chiến lược học từ top 5 video | Báo cáo tuần hiển thị view và chi phí từng video |
+
+Cần chuẩn bị model `.glb` và animation có giấy phép sử dụng trước tuần 7. Chỉ số như thời gian xem trung bình, link clicks phụ thuộc quyền API của từng nền tảng, cần xác minh trước tuần 8. ROI theo doanh thu cần thêm nguồn dữ liệu đơn hàng, PRD chưa có.
+
+## 5. V3: CSKH và quản trị (3 tuần)
+
+| Tuần | Việc | Xong khi |
+|---|---|---|
+| 9 | Community Manager: lấy bình luận, phân loại, trả lời hỏi giá, ẩn spam, đẩy khiếu nại cho người | Có chế độ "chỉ gợi ý" trước khi bật tự trả lời |
+| 10 | Prompt versioning + rollback, Agent Playground (vẫn tính chi phí) | Rollback 1 click |
+| 11 | Audit log, rà soát bảo mật, tải thử, tài liệu vận hành | Thao tác quan trọng đều có log |
+
+Bình luận là dữ liệu không tin cậy: chống prompt injection, giá và ưu đãi chỉ lấy từ Product Catalog. Khả năng đọc/trả lời bình luận và inbox qua API (nhất là TikTok) cần xác minh trước tuần 9.
+
+## 6. Kiểm thử
+
+- Unit: tính chi phí, ngân sách, phân quyền, kiểm tra từ cấm.
+- Integration: workflow với Gemini giả lập, không tốn tiền trong CI.
+- E2E (Playwright, viewport điện thoại): đăng nhập → tạo nội dung → duyệt.
+
+## 7. Câu hỏi còn mở
+
+Đã chốt: giữ stack Python/Next.js như PRD; một người làm, nên làm tuần tự theo thứ tự trên, mốc tuần chỉ để tham khảo.
+
+1. Dùng nội bộ hay bán SaaS cho nhiều khách? Ảnh hưởng đến đăng ký tài khoản, tính phí, xét duyệt app.
+2. Đã có Gemini API key (bật billing), tài khoản TikTok/Facebook Business chưa?

@@ -1,0 +1,66 @@
+let accessToken: string | null = null;
+let refreshing: Promise<boolean> | null = null;
+
+export type Me = {
+  id: string;
+  email: string;
+  full_name: string;
+  workspaces: { id: string; name: string; role: string }[];
+};
+
+async function send(path: string, init: RequestInit = {}) {
+  const headers = new Headers(init.headers);
+  if (init.body) headers.set("Content-Type", "application/json");
+  if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+  return fetch(`/api${path}`, { ...init, headers });
+}
+
+async function doRefresh() {
+  const res = await send("/auth/refresh", { method: "POST" });
+  accessToken = res.ok ? (await res.json()).access_token : null;
+  return res.ok;
+}
+
+// Refresh token chỉ dùng được một lần: gộp lời gọi trong tab và khoá giữa các tab
+function refresh() {
+  refreshing ??= (
+    navigator.locks ? navigator.locks.request("auth-refresh", doRefresh) : doRefresh()
+  ).finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
+}
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function parse<T>(res: Response): Promise<T> {
+  if (!res.ok) {
+    const detail = (await res.json().catch(() => null))?.detail;
+    const message = typeof detail === "string" ? detail : "Dữ liệu không hợp lệ hoặc máy chủ lỗi";
+    throw new ApiError(res.status, message);
+  }
+  return res.status === 204 ? (undefined as T) : res.json();
+}
+
+export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  let res = await send(path, init);
+  if (res.status === 401 && (await refresh())) res = await send(path, init);
+  return parse<T>(res);
+}
+
+export async function authenticate(path: "/auth/login" | "/auth/register", body: object) {
+  const res = await send(path, { method: "POST", body: JSON.stringify(body) });
+  accessToken = (await parse<{ access_token: string }>(res)).access_token;
+}
+
+export async function logout() {
+  await send("/auth/logout", { method: "POST" });
+  accessToken = null;
+}
