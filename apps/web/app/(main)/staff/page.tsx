@@ -24,6 +24,7 @@ const MODEL_LABELS: Record<string, string> = {
 };
 
 const ROLE_LABELS: Record<string, string> = {
+  manager: "Quản lý, điều phối",
   writer: "Viết kịch bản",
   media: "Làm hình và giọng đọc",
   editor: "Dựng video",

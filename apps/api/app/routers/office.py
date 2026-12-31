@@ -62,6 +62,7 @@ def snapshot(workspace_id: uuid.UUID) -> str:
                         "department_id": str(a.department_id),
                         "name": a.name,
                         "role_title": a.role_title,
+                        "pipeline_role": a.pipeline_role,
                         "status": a.status,
                         "current_action": a.current_action,
                     }

@@ -152,6 +152,9 @@ class FakeProvider:
 
     def json_text(self, model: str, prompt: str, schema: dict) -> tuple[dict, Usage]:
         topic = prompt.rsplit("CHỦ ĐỀ:", 1)[-1].strip().splitlines()[0][:120]
+        if schema.get("title") == "Plan":
+            data = {"brief": f"Làm video ngắn, dễ hiểu về {topic}"}
+            return data, Usage(estimate_tokens(prompt), estimate_tokens(data["brief"]))
         data = {
             "hook": f"Bạn đã biết về {topic} chưa?",
             "scenes": [

@@ -88,7 +88,7 @@ class Agent(Base):
     temperature: Mapped[Decimal] = mapped_column(Numeric(3, 2), server_default=text("0.70"))
     status: Mapped[str] = mapped_column(String(20), server_default=text("'idle'"))
     current_action: Mapped[str] = mapped_column(String(50), server_default=text("'idle'"))
-    # writer | media | editor
+    # manager | writer | media | editor
     pipeline_role: Mapped[str | None] = mapped_column(String(20))
     created_at: Mapped[datetime] = now_column()
 

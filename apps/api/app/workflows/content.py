@@ -37,6 +37,15 @@ class PipelineError(Exception):
     pass
 
 
+class Plan(BaseModel):
+    """Phân công của quản lý; tên để trống hoặc sai thì giữ người mặc định theo vai."""
+
+    brief: str = Field(max_length=1000)
+    writer: str = ""
+    media: str = ""
+    editor: str = ""
+
+
 class Scene(BaseModel):
     visual_prompt: str = Field(min_length=1, max_length=1000)
     voiceover_text: str = Field(min_length=1, max_length=600)
@@ -101,19 +110,29 @@ class Pipeline:
         self.db = db
         self.content = content
         self.workspace_id = content.workspace_id
+        self.chosen_id = agent_id
+        self.brief = ""
+        self.manager, self.staff = self._staff()
         self.writer, self.producer, self.editor = self._team(agent_id)
         self.agent: Agent | None = None  # người đang làm bước hiện tại
         self.kit = db.scalar(select(BrandKit).where(BrandKit.workspace_id == self.workspace_id))
         self.product = db.get(Product, content.product_id) if content.product_id else None
 
-    def _team(self, agent_id) -> tuple[Agent | None, Agent | None, Agent | None]:
-        """Người viết, người làm hình và giọng, người dựng. Thiếu vai thì người trước làm luôn."""
+    def _staff(self) -> tuple[Agent | None, list[Agent]]:
+        """Tách quản lý khỏi những người trực tiếp làm; chỉ có quản lý thì quản lý tự làm."""
         agents = self.db.scalars(
             select(Agent)
             .join(Department)
             .where(Department.workspace_id == self.workspace_id)
             .order_by(Agent.created_at)
         ).all()
+        manager = next((a for a in agents if a.pipeline_role == "manager"), None)
+        staff = [a for a in agents if a.pipeline_role != "manager"]
+        return manager, staff or list(agents)
+
+    def _team(self, agent_id) -> tuple[Agent | None, Agent | None, Agent | None]:
+        """Người viết, người làm hình và giọng, người dựng. Thiếu vai thì người trước làm luôn."""
+        agents = self.staff
 
         def pick(role, fallback):
             return next((a for a in agents if a.pipeline_role == role), fallback)
@@ -187,6 +206,38 @@ class Pipeline:
             params,
         )
 
+    def plan(self) -> None:
+        """Quản lý đọc chủ đề, giao việc cho từng người và dặn biên kịch."""
+        roster = "\n".join(
+            f"- {a.name}: {a.role_title}" + (f" (vai {a.pipeline_role})" if a.pipeline_role else "")
+            for a in self.staff
+        )
+        prompt = "\n".join(
+            [
+                self.manager.system_prompt,
+                "Phân công video ngắn: chọn tên người viết kịch bản (writer), làm hình và giọng "
+                "đọc (media), dựng video (editor) từ danh sách, và viết yêu cầu ngắn gọn cho "
+                "biên kịch (brief).",
+                roster,
+                f"CHỦ ĐỀ: {self.content.topic}",
+            ]
+        )
+        data = self.call(
+            self.manager.model_name,
+            Usage(input=estimate_tokens(prompt), output=500),
+            lambda p, m: p.json_text(m, prompt, Plan.model_json_schema()),
+        )
+        try:
+            plan = Plan.model_validate(data)
+        except ValidationError as e:
+            raise PipelineError("Phân công của quản lý sai định dạng") from e
+        self.brief = plan.brief
+        by_name = {a.name: a for a in self.staff}
+        if self.chosen_id is None:  # người dùng đã chỉ định thì quản lý không đổi
+            self.writer = by_name.get(plan.writer, self.writer)
+        self.producer = by_name.get(plan.media, self.producer)
+        self.editor = by_name.get(plan.editor, self.editor)
+
     def build_prompt(self) -> str:
         parts = [
             self.agent.system_prompt
@@ -220,6 +271,8 @@ class Pipeline:
         hooks = [script["hook"] for script in best if script]
         if hooks:
             parts.append("Câu mở đầu hiệu quả gần đây, học cách viết: " + " | ".join(hooks))
+        if self.brief:
+            parts.append(f"Yêu cầu từ quản lý: {self.brief}")
         parts.append(f"CHỦ ĐỀ: {self.content.topic}")
         return "\n".join(parts)
 
@@ -352,6 +405,8 @@ def produce(db: Session, content_id: uuid.UUID, agent_id: uuid.UUID | None = Non
     run_id, workspace_id, topic = content.run_id, content.workspace_id, content.topic
     try:
         if content.script_json is None:
+            if pipeline.manager:
+                pipeline.step("plan", pipeline.manager, "Đang phân công việc", pipeline.plan)
             writer = pipeline.writer
             pipeline.step("dedupe", writer, "Đang kiểm tra ý tưởng", pipeline.check_duplicate)
             pipeline.step("script", writer, "Đang viết kịch bản", pipeline.write_script)

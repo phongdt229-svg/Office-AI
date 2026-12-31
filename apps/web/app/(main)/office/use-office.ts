@@ -6,6 +6,7 @@ export type Agent = {
   department_id: string;
   name: string;
   role_title: string;
+  pipeline_role: string | null;
   status: string;
   current_action: string;
 };

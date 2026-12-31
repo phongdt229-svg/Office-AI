@@ -67,3 +67,21 @@ def test_stream_only_shows_own_workspace(client_factory, monkeypatch):
     assert stream(b, base_b, headers_b, monkeypatch) == {"agents": [], "handoffs": []}
     assert b.get(f"{base_a}/office/stream", headers=headers_b).status_code in (403, 404)
     assert a.get(f"{base_a}/office/stream").status_code == 401
+
+
+def test_manager_dispatches_before_writing(client, engine):
+    headers, base, _ = setup(client)
+    body, writer = add_agent(client, headers, base)
+    data = {**body, "name": "Sếp", "pipeline_role": "manager"}
+    manager = client.post(f"{base}/agents", json=data, headers=headers).json()["id"]
+
+    client.post(f"{base}/content", json={"topic": "Áo thun mùa hè"}, headers=headers)
+
+    # Chỉ xét phần đầu dây chuyền nên không cần FFmpeg
+    with Session(engine) as db:
+        steps = db.scalars(select(RunStep).order_by(RunStep.started_at)).all()
+        assert [(s.step_type, str(s.agent_id)) for s in steps][:3] == [
+            ("plan", manager),
+            ("dedupe", writer),
+            ("script", writer),
+        ]

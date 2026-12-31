@@ -47,7 +47,7 @@ class AgentIn(BaseModel):
     system_prompt: str = Field(min_length=1, max_length=20000)
     model_name: str
     temperature: Decimal = Field(Decimal("0.7"), ge=0, le=2)
-    pipeline_role: Literal["writer", "media", "editor"] | None = None
+    pipeline_role: Literal["manager", "writer", "media", "editor"] | None = None
 
     @field_validator("pipeline_role", mode="before")
     @classmethod
