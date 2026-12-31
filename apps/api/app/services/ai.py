@@ -10,10 +10,12 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session
 
 from app.models import BudgetConfig, ModelPricing, UsageLog, WorkflowRun
+from app.services import telegram
 from app.services.providers import Usage, get_provider
 
 TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 MILLION = Decimal(1_000_000)
+WARN_AT = Decimal("0.8")
 
 
 class BudgetExceeded(Exception):
@@ -86,6 +88,25 @@ def reserve(
     return log
 
 
+def budget_limits(db: Session, workspace_id: uuid.UUID) -> tuple[Decimal, Decimal]:
+    config = db.scalar(select(BudgetConfig).where(BudgetConfig.workspace_id == workspace_id))
+    if config is None:
+        return Decimal(5), Decimal(100)
+    return config.daily_limit_usd, config.monthly_limit_usd
+
+
+def warn_near_limit(db: Session, workspace_id: uuid.UUID, added: Decimal) -> None:
+    """Báo một lần khi chi tiêu vừa vượt 80% hạn mức."""
+    db.flush()
+    day, month = period_starts()
+    daily, monthly = budget_limits(db, workspace_id)
+    for label, since, limit in (("ngày", day, daily), ("tháng", month, monthly)):
+        spent = spent_since(db, workspace_id, since)
+        threshold = limit * WARN_AT
+        if limit > 0 and spent - added < threshold <= spent:
+            telegram.notify(db, workspace_id, f"⚠️ Đã dùng ${spent:.2f} / ${limit} hạn mức {label}.")
+
+
 def call[T](
     db: Session,
     workspace_id: uuid.UUID,
@@ -106,6 +127,7 @@ def call[T](
     log.cost_usd = cost_of(get_price(db, model), usage)
     log.input_units, log.output_units, log.cached_units = usage.input, usage.output, usage.cached
     log.status = "done"
+    warn_near_limit(db, workspace_id, log.cost_usd)
     if run_id:
         db.execute(
             update(WorkflowRun)

@@ -98,6 +98,7 @@ class BrandKit(Base):
     workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id"), unique=True)
     brand_name: Mapped[str] = mapped_column(String(150))
     logo_url: Mapped[str | None]
+    music_url: Mapped[str | None]
     color_palette: Mapped[list] = mapped_column(JSONB, server_default=text("'[]'"))
     tone_of_voice: Mapped[str | None]
     banned_keywords: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))

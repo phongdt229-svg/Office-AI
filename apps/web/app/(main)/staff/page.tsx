@@ -29,6 +29,16 @@ export default function StaffPage() {
   const models = useLoad<string[]>(`${base}/models`);
   const action = useAction();
   const [editing, setEditing] = useState<Partial<Agent> | null>(null);
+  const [department, setDepartment] = useState<Department | null>(null);
+
+  async function saveDepartment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const body = { ...Object.fromEntries(new FormData(event.currentTarget)), description: department?.description };
+    if (await action.run(() => send(`${base}/departments/${department!.id}`, "PUT", body))) {
+      setDepartment(null);
+      departments.reload();
+    }
+  }
 
   async function addDepartment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -68,6 +78,9 @@ export default function StaffPage() {
         <div key={d.id} className={card}>
           <div className="flex items-center justify-between">
             <h2 className="font-semibold" style={{ color: d.color_theme }}>{d.name}</h2>
+            <button type="button" className="ml-auto mr-3 text-sm text-blue-700" onClick={() => setDepartment(d)}>
+              Sửa
+            </button>
             <button
               type="button"
               className="text-sm text-red-600"
@@ -96,6 +109,19 @@ export default function StaffPage() {
         <input name="name" placeholder="Tên phòng ban mới" required maxLength={100} className="field" />
         <button disabled={action.busy} className={primary}>Thêm</button>
       </form>
+
+      {department && (
+        <Sheet title="Sửa phòng ban" onClose={() => setDepartment(null)}>
+          <form onSubmit={saveDepartment} className="flex flex-col gap-3">
+            <input name="name" aria-label="Tên phòng ban" defaultValue={department.name} required maxLength={100} className="field" />
+            <label className="text-sm">Màu
+              <input name="color_theme" type="color" defaultValue={department.color_theme} className="ml-2 h-10 w-20 align-middle" />
+            </label>
+            <ErrorText>{action.error}</ErrorText>
+            <button disabled={action.busy} className={primary}>Lưu</button>
+          </form>
+        </Sheet>
+      )}
 
       {editing && (
         <Sheet title={editing.id ? "Hồ sơ nhân viên" : "Nhân viên mới"} onClose={() => setEditing(null)}>

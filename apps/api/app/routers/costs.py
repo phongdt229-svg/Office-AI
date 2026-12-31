@@ -42,6 +42,22 @@ def estimate_video(db: Session) -> Decimal:
     )
 
 
+def model_tips(db: Session, workspace_id) -> list[str]:
+    """Nhắc khi nhân viên làm việc đơn giản đang dùng model đắt."""
+    simple = ("hashtag", "caption", "phân loại", "trả lời bình luận", "tóm tắt")
+    agents = db.scalars(
+        select(Agent)
+        .join(Department)
+        .where(Department.workspace_id == workspace_id, Agent.model_name == settings.deep_model)
+    )
+    return [
+        f"{a.name} ({a.role_title}) đang dùng model đắt cho việc đơn giản. "
+        "Đổi sang 'Nhanh, tiết kiệm' để giảm chi phí."
+        for a in agents
+        if any(word in f"{a.role_title} {a.system_prompt}".lower() for word in simple)
+    ]
+
+
 @router.get("/costs")
 def cost_summary(
     m: WorkspaceMember = Depends(require_role("viewer")), db: Session = Depends(get_db)
@@ -65,6 +81,7 @@ def cost_summary(
         "auto_pause_on_limit": config.auto_pause_on_limit if config else True,
         "estimate_per_video_usd": estimate_video(db),
         "simulated": not settings.use_gemini,
+        "tips": model_tips(db, m.workspace_id),
         "by_agent": [
             {"agent": agent or "Hệ thống", "department": dept or "", "cost_usd": cost}
             for agent, dept, cost in rows

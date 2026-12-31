@@ -70,7 +70,7 @@ export default function ProductsPage() {
           </form>
           {editing.id && (
             <>
-              <label className="text-sm">Thêm ảnh hoặc video thật (ảnh được dùng để dựng video)
+              <label className="text-sm">Thêm ảnh hoặc video thật (ảnh và video MP4 được dùng để dựng video)
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp,video/mp4,audio/mpeg"

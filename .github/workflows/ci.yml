@@ -43,3 +43,30 @@ jobs:
       - run: npm test
       - run: npm run typecheck
       - run: npm run build
+
+  e2e:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: office
+          POSTGRES_PASSWORD: office_dev
+          POSTGRES_DB: office_ai
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U office -d office_ai" --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu
+      - run: pip install -r apps/api/requirements.txt
+      - run: npm ci
+        working-directory: apps/web
+      - run: npm run e2e
+        working-directory: apps/web

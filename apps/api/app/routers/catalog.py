@@ -2,6 +2,7 @@
 
 import uuid
 from decimal import Decimal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from fastapi.responses import FileResponse
@@ -57,13 +58,16 @@ class AgentOut(Out, AgentIn):
 class BrandKitIn(BaseModel):
     brand_name: str = Field(min_length=1, max_length=150)
     tone_of_voice: str | None = Field(None, max_length=5000)
-    color_palette: list[str] = []
+    color_palette: list[Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")]] = Field(
+        [], max_length=8
+    )
     banned_keywords: list[str] = []
     pronunciation_dict: dict[str, str] = {}
 
 
 class BrandKitOut(Out, BrandKitIn):
-    pass
+    logo_url: str | None
+    music_url: str | None
 
 
 class ProductIn(BaseModel):
@@ -226,6 +230,33 @@ def put_brand_kit(
     return save(db, m, kit, "update_brand_kit")
 
 
+def read_upload(file: UploadFile, allowed: dict[str, str]) -> tuple[str, bytes]:
+    suffix = allowed.get(file.content_type or "")
+    if suffix is None:
+        raise HTTPException(415, "Định dạng file không được hỗ trợ")
+    data = file.file.read(MAX_UPLOAD + 1)
+    if len(data) > MAX_UPLOAD:
+        raise HTTPException(413, "File lớn hơn 50MB")
+    return suffix, data
+
+
+@router.post("/brand-kit/{kind}", response_model=BrandKitOut)
+def upload_brand_file(
+    kind: Literal["logo", "music"],
+    file: UploadFile,
+    m: WorkspaceMember = Depends(editor),
+    db: Session = Depends(get_db),
+):
+    kit = find_brand_kit(db, m.workspace_id)
+    if kit is None:
+        raise HTTPException(409, "Hãy lưu tên thương hiệu trước")
+    prefix = "image/" if kind == "logo" else "audio/"
+    allowed = {k: v for k, v in MEDIA_TYPES.items() if k.startswith(prefix)}
+    suffix, data = read_upload(file, allowed)
+    setattr(kit, f"{kind}_url", storage.save(m.workspace_id, "brand", suffix, data))
+    return save(db, m, kit, f"upload_{kind}")
+
+
 @router.get("/products", response_model=list[ProductOut])
 def list_products(m: WorkspaceMember = Depends(viewer), db: Session = Depends(get_db)):
     return db.scalars(
@@ -271,12 +302,7 @@ def upload_media(
     db: Session = Depends(get_db),
 ):
     item = owned(db, Product, item_id, m.workspace_id)
-    suffix = MEDIA_TYPES.get(file.content_type or "")
-    if suffix is None:
-        raise HTTPException(415, "Chỉ nhận JPG, PNG, WEBP, MP4, MP3")
-    data = file.file.read(MAX_UPLOAD + 1)
-    if len(data) > MAX_UPLOAD:
-        raise HTTPException(413, "File lớn hơn 50MB")
+    suffix, data = read_upload(file, MEDIA_TYPES)
     key = storage.save(m.workspace_id, "media", suffix, data)
     item.media_assets = [*item.media_assets, key]
     return save(db, m, item, "upload_media")

@@ -54,29 +54,58 @@ def subtitle(text: str, seconds: float) -> str:
     return "\n".join(blocks)
 
 
-def render_scene(image: Path, audio: Path, text: str, output: Path) -> None:
+VIDEO_SUFFIXES = {".mp4"}
+
+
+def render_scene(
+    visual: Path, audio: Path, text: str, output: Path, logo: Path | None = None
+) -> None:
+    """visual là ảnh, hoặc video quay thật (lặp lại cho đủ lời, bỏ tiếng gốc)."""
     seconds = audio_seconds(audio) + 0.3
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         # Chạy trong thư mục tạm để filter subtitles không phải escape đường dẫn Windows
         (work / "sub.srt").write_text(subtitle(text, seconds), encoding="utf-8")
-        shutil.copy(image, work / f"image{image.suffix}")
-        filters = (
-            f"scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,"
-            f"crop={WIDTH}:{HEIGHT},setsar=1,"
-            "subtitles=sub.srt:force_style='Fontsize=12,Outline=2,MarginV=50'"
+        name = f"visual{visual.suffix}"
+        shutil.copy(visual, work / name)
+        is_video = visual.suffix in VIDEO_SUFFIXES
+        source = ["-stream_loop", "-1"] if is_video else ["-loop", "1", "-framerate", "30"]
+        chain = (
+            f"[0:v]scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,"
+            f"crop={WIDTH}:{HEIGHT},setsar=1,fps=30,"
+            "subtitles=sub.srt:force_style='Fontsize=12,Outline=2,MarginV=50'[base]"
         )
+        inputs = [*source, "-i", name, "-i", str(audio.resolve())]
+        video_out = "[base]"
+        if logo:
+            inputs += ["-i", str(logo.resolve())]
+            chain += ";[2:v]scale=140:-1[logo];[base][logo]overlay=W-w-32:32[out]"
+            video_out = "[out]"
         run_ffmpeg(
             [
-                *["-loop", "1", "-framerate", "30", "-i", f"image{image.suffix}"],
-                *["-i", str(audio.resolve())],
-                *["-vf", filters, "-af", "apad", "-t", f"{seconds:.3f}"],
+                *inputs,
+                *["-filter_complex", f"{chain};[1:a]apad[voice]"],
+                *["-map", video_out, "-map", "[voice]", "-t", f"{seconds:.3f}"],
                 *["-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"],
                 *["-c:a", "aac", "-ar", "48000", "-ac", "2"],
                 str(output.resolve()),
             ],
             work,
         )
+
+
+def add_music(video: Path, music: Path, output: Path) -> None:
+    """Trộn nhạc nền âm lượng nhỏ dưới giọng đọc, lặp cho đủ độ dài video."""
+    run_ffmpeg(
+        [
+            *["-i", str(video.resolve()), "-stream_loop", "-1", "-i", str(music.resolve())],
+            "-filter_complex",
+            "[1:a]volume=0.12[bg];[0:a][bg]amix=inputs=2:duration=first:normalize=0[a]",
+            *["-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-shortest"],
+            str(output.resolve()),
+        ],
+        video.parent,
+    )
 
 
 def concat(clips: list[Path], output: Path) -> None:

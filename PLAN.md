@@ -25,9 +25,12 @@ Chưa làm:
 - [ ] Kết nối kênh bằng OAuth (hiện dán token tay), tự gia hạn token
 - [ ] Tự kéo chỉ số từ TikTok/Facebook (hiện nhập tay), ROI theo doanh thu
 - [ ] Tự lấy, trả lời, ẩn bình luận trên nền tảng (hiện dán tay, chỉ gợi ý)
-- [ ] Ghép video thật và nhạc nền (hiện chỉ dùng ảnh)
+- [x] Video quay thật của sản phẩm, logo, nhạc nền
+- [x] Cảnh báo 80% hạn mức, gợi ý model, chi phí theo phòng ban, sửa phòng ban
+- [ ] Phân vai nhiều nhân viên theo từng bước (để có chuyển giao việc), WebSocket
 - [x] Quản lý thành viên, đổi mật khẩu, giới hạn đăng nhập sai, test E2E
-- [ ] Đưa test E2E vào CI, deploy staging, tải thử
+- [x] Test E2E trong CI (chưa xác nhận chạy xanh trên GitHub)
+- [ ] Deploy staging, tải thử
 - [ ] Hồ sơ app TikTok và Meta (bạn nộp)
 
 ## 1. Cần chốt trước khi code

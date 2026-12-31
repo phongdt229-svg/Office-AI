@@ -259,9 +259,9 @@ class Pipeline:
         photos = [
             k
             for k in (self.product.media_assets if self.product else [])
-            if k.endswith((".jpg", ".png", ".webp"))
+            if k.endswith((".jpg", ".png", ".webp", ".mp4"))
         ]
-        if photos:  # ảnh thật của sản phẩm: đẹp hơn và không tốn tiền
+        if photos:  # ảnh/video quay thật của sản phẩm: đẹp hơn và không tốn tiền
             return storage.path_of(photos[index % len(photos)])
         prompt = f"{scene.visual_prompt}. Ảnh dọc, không có chữ."
 
@@ -282,6 +282,7 @@ class Pipeline:
             raise PipelineError(f"Kịch bản chứa từ cấm: {', '.join(found)}")
         dictionary = self.kit.pronunciation_dict if self.kit else {}
         clips = []
+        logo = storage.path_of(self.kit.logo_url) if self.kit and self.kit.logo_url else None
         for index, scene in enumerate(script.scenes):
             spoken = apply_pronunciation(scene.voiceover_text, dictionary)
 
@@ -299,13 +300,20 @@ class Pipeline:
 
             def make_clip(image=image, audio=audio, line=scene.voiceover_text):
                 key, path = storage.new_path(self.workspace_id, "scenes", ".mp4")
-                media.render_scene(image, audio, line, path)
+                media.render_scene(image, audio, line, path, logo)
                 return key
 
-            clip_hash = input_hash(image.name, audio.name, scene.voiceover_text)
+            clip_hash = input_hash(
+                image.name, audio.name, scene.voiceover_text, logo.name if logo else ""
+            )
             clips.append(self.asset(index, "clip", clip_hash, make_clip))
         key, path = storage.new_path(self.workspace_id, "videos", ".mp4")
         media.concat(clips, path)
+        if self.kit and self.kit.music_url:
+            mixed_key, mixed = storage.new_path(self.workspace_id, "videos", ".mp4")
+            media.add_music(path, storage.path_of(self.kit.music_url), mixed)
+            path.unlink()
+            key = mixed_key
         self.content.video_url = key
 
 
