@@ -195,4 +195,4 @@ class FakeProvider:
 
 
 def get_provider() -> GeminiProvider | FakeProvider:
-    return GeminiProvider() if settings.gemini_api_key else FakeProvider()
+    return GeminiProvider() if settings.use_gemini else FakeProvider()

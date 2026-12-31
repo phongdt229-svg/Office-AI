@@ -64,7 +64,7 @@ def cost_summary(
         "monthly_limit_usd": config.monthly_limit_usd if config else Decimal(100),
         "auto_pause_on_limit": config.auto_pause_on_limit if config else True,
         "estimate_per_video_usd": estimate_video(db),
-        "simulated": not settings.gemini_api_key,
+        "simulated": not settings.use_gemini,
         "by_agent": [
             {"agent": agent or "Hệ thống", "department": dept or "", "cost_usd": cost}
             for agent, dept, cost in rows

@@ -199,7 +199,7 @@ export default function ReviewPage() {
       <h1 className="text-2xl font-bold">Duyệt bài</h1>
       {costs.data?.simulated && (
         <p className="rounded-xl bg-amber-100 p-3 text-sm text-amber-900">
-          Chế độ giả lập: chưa có Gemini API key, video chỉ có nền màu, phụ đề và không có tiếng.
+          Chế độ giả lập: video chỉ có nền màu, phụ đề và không có tiếng.
         </p>
       )}
       <form onSubmit={create} className={`${card} flex flex-col gap-2 lg:flex-row lg:items-center`}>

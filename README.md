@@ -40,7 +40,7 @@ Sau khi kéo code mới: `docker compose up -d`, `pip install -r requirements.tx
 | `TELEGRAM_BOT_TOKEN` | Thông báo và nút Duyệt/Huỷ | Không gửi |
 | `PUBLISH_LIVE=true` | Đăng thật lên Facebook/TikTok | Đăng giả lập |
 
-Gemini đã chạy thử được. Telegram, Facebook, TikTok thật **chưa được thử**. Nên đặt hạn mức thấp ở tab Chi phí trước lần chạy đầu.
+Đặt `AI_SIMULATE=true` để chạy giả lập mà không cần xoá key. Gemini đã chạy thử được. Telegram, Facebook, TikTok thật **chưa được thử**. Nên đặt hạn mức thấp ở tab Chi phí trước lần chạy đầu.
 
 ## Kiểm tra
 

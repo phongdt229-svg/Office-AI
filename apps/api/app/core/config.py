@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     # Để trống: dùng bộ giả lập, không gọi Gemini
     gemini_api_key: str = ""
+    # true: luôn dùng bộ giả lập, kể cả khi đã có key
+    ai_simulate: bool = False
     text_model: str = "gemini-3.5-flash-lite"
     deep_model: str = "gemini-3.8-flash"
     tts_model: str = "gemini-3.8-flash-lite-tts"
@@ -32,6 +34,10 @@ class Settings(BaseSettings):
     facebook_api_version: str = "v25.0"
     # Chỉ đăng thật khi bật; mặc định mọi lần đăng đều là giả lập
     publish_live: bool = False
+
+    @property
+    def use_gemini(self) -> bool:
+        return bool(self.gemini_api_key) and not self.ai_simulate
 
 
 settings = Settings()
