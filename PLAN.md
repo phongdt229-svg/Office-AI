@@ -11,8 +11,27 @@ Nguồn: `ai_marketing_office.md` (PRD). Lập ngày 31/12/2026.
 | V1: đăng nhập, phân quyền, CRUD, Brand Kit, sản phẩm, chi phí, pipeline video, duyệt bài | Xong |
 | V2: lịch tự động, lịch nội dung, văn phòng 2D/3D, vòng lặp tự học | Xong bản cơ bản |
 | V3: phiên bản prompt, playground, audit log | Xong bản cơ bản |
+| Tìm kiếm, lọc; làm đẹp giao diện và cảnh 3D (mục 0.1) | Xong |
 | Gemini | Đã chạy thật (31/12/2026) |
 | Telegram, đăng Facebook/TikTok thật | Đã viết, **chưa thử** (cần token) |
+
+### 0.1. Làm thêm ngoài plan (01/01/2027)
+
+Giao diện:
+- [x] Gắn logo (đăng nhập, menu, icon), làm mới giao diện theo màu logo
+- [x] Tìm kiếm không dấu và lọc theo ngày ở Duyệt bài, Bình luận, Nhật ký, Sản phẩm, Hiệu quả; Nhân sự, Tài khoản, Lịch nội dung chỉ tìm kiếm (migration `0007`, khi deploy chạy `alembic upgrade head`)
+- [x] Trang Duyệt bài: tab theo trạng thái, danh sách gọn (bài chờ duyệt lên đầu), chi tiết bên cạnh, chọn nhiều tài khoản để đăng một lần
+
+Văn phòng 3D:
+- [x] Đường phố, xe cộ, người đi bộ, cây, nhà
+- [x] Khu vui chơi trẻ em, sân pickleball, trung tâm thương mại, công viên, rừng thông, núi, chùa có tháp
+- [x] Ngày/đêm theo giờ; trang trí theo 17 dịp lễ dương lịch và âm lịch; thời tiết thật từ Open-Meteo (mặc định tắt)
+- [x] Logo, bảng thông tin, biển tên công ty; gom danh sách phòng ban vào một nút
+
+Còn lại:
+- [ ] Đo hiệu năng cảnh 3D trên điện thoại, thêm nút tắt cảnh ngoài trời nếu giật
+- [ ] Tính âm lịch theo lịch Việt Nam (hiện dùng lịch Trung Quốc, một số năm lệch, ví dụ Tết 2030)
+- [ ] Nếu bán sản phẩm: đổi nguồn hoặc mua gói Open-Meteo (gói miễn phí chỉ dùng phi thương mại)
 
 Làm khác plan:
 - Giao diện ưu tiên **desktop** (menu trái, nhiều cột) thay vì mobile-first như PRD, theo yêu cầu của bạn; màn hình hẹp vẫn có thanh đáy.
