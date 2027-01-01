@@ -40,7 +40,7 @@ function Video({ path }: { path: string }) {
   return (
     <>
       <video src={url} controls playsInline className="mx-auto max-h-[60dvh] rounded-xl bg-black" />
-      <a href={url} download="video.mp4" className="text-center text-blue-700">Tải MP4</a>
+      <a href={url} download="video.mp4" className="text-center text-indigo-600">Tải MP4</a>
     </>
   );
 }
@@ -137,7 +137,7 @@ function Card({ item, base, reload }: { item: Content; base: string; reload: () 
           {item.script.scenes.map((scene, i) => (
             <div key={i} className="flex items-start gap-2 border-t border-slate-100 py-2 text-sm">
               <p className="flex-1">{scene.voiceover_text}</p>
-              <button type="button" className="text-blue-700" onClick={() => setEditing(i)}>Sửa</button>
+              <button type="button" className="text-indigo-600" onClick={() => setEditing(i)}>Sửa</button>
             </div>
           ))}
         </details>

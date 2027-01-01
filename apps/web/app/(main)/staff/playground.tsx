@@ -24,7 +24,7 @@ export function Playground({ path, onRollback }: { path: string; onRollback: () 
         <input name="message" placeholder="Chat thử với nhân viên này" required className="field" />
         <button disabled={action.busy} className={secondary}>Gửi</button>
       </form>
-      {reply && <p className="rounded-lg bg-blue-50 p-2 text-sm">{reply}</p>}
+      {reply && <p className="rounded-lg bg-indigo-50 p-2 text-sm">{reply}</p>}
       <ErrorText>{action.error}</ErrorText>
       <details>
         <summary className="cursor-pointer text-sm text-slate-600">Lịch sử kỹ năng ({versions.data?.length ?? 0})</summary>
@@ -34,7 +34,7 @@ export function Playground({ path, onRollback }: { path: string; onRollback: () 
             {i > 0 && (
               <button
                 type="button"
-                className="text-blue-700"
+                className="text-indigo-600"
                 onClick={async () => {
                   if (await action.run(() => send(`${path}/versions/${v.version_number}/rollback`, "POST"))) onRollback();
                 }}

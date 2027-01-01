@@ -33,7 +33,7 @@ export default function AnalyticsPage() {
             {row.cost_per_1000_views && ` · $${Number(row.cost_per_1000_views).toFixed(3)}/1000 view`}
           </p>
           <details>
-            <summary className="cursor-pointer text-sm text-blue-700">Cập nhật số liệu</summary>
+            <summary className="cursor-pointer text-sm text-indigo-600">Cập nhật số liệu</summary>
             <form onSubmit={(e) => save(row.id, e)} className="mt-2 grid grid-cols-2 gap-2">
               <select name="platform" className="field col-span-2">
                 <option value="tiktok">TikTok</option>

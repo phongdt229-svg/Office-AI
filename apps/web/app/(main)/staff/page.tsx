@@ -86,7 +86,7 @@ export default function StaffPage() {
         <div key={d.id} className={card}>
           <div className="flex items-center justify-between">
             <h2 className="font-semibold" style={{ color: d.color_theme }}>{d.name}</h2>
-            <button type="button" className="ml-auto mr-3 text-sm text-blue-700" onClick={() => setDepartment(d)}>
+            <button type="button" className="ml-auto mr-3 text-sm text-indigo-600" onClick={() => setDepartment(d)}>
               Sửa
             </button>
             <button
@@ -108,7 +108,7 @@ export default function StaffPage() {
               </li>
             ))}
           </ul>
-          <button type="button" className="text-blue-700" onClick={() => setEditing({ department_id: d.id })}>
+          <button type="button" className="text-indigo-600" onClick={() => setEditing({ department_id: d.id })}>
             + Thêm nhân viên
           </button>
         </div>

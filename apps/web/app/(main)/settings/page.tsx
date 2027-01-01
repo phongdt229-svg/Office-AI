@@ -88,7 +88,7 @@ export default function SettingsPage() {
         >
           Tạo liên kết nhận thông báo
         </button>
-        {telegramUrl && <a href={telegramUrl} target="_blank" rel="noreferrer" className="text-blue-700">Mở Telegram và bấm Start</a>}
+        {telegramUrl && <a href={telegramUrl} target="_blank" rel="noreferrer" className="text-indigo-600">Mở Telegram và bấm Start</a>}
       </div>
       </div>
     </section>

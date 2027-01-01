@@ -23,7 +23,7 @@ function Meter({ label, used, limit }: { label: string; used: number; limit: num
         <span>${used.toFixed(3)} / ${limit.toFixed(2)}</span>
       </p>
       <div className="mt-2 h-2 rounded-full bg-slate-200">
-        <div className={`h-2 rounded-full ${percent > 80 ? "bg-red-600" : "bg-blue-700"}`} style={{ width: `${percent}%` }} />
+        <div className={`h-2 rounded-full ${percent > 80 ? "bg-red-600" : "bg-indigo-600"}`} style={{ width: `${percent}%` }} />
       </div>
     </div>
   );
@@ -72,7 +72,7 @@ export default function CostsPage() {
                   <span>{row.agent} {row.department && `· ${row.department}`}</span>
                   <span>${Number(row.cost_usd).toFixed(3)}</span>
                 </p>
-                <div className="h-2 rounded-full bg-blue-700" style={{ width: `${(Number(row.cost_usd) / max) * 100}%` }} />
+                <div className="h-2 rounded-full bg-indigo-600" style={{ width: `${(Number(row.cost_usd) / max) * 100}%` }} />
               </div>
             ))}
           </div>

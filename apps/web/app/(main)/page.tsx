@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
-import { card, ErrorText, secondary } from "@/components/ui";
+import { Icon, type IconName } from "@/components/icons";
+import { card, ErrorText } from "@/components/ui";
 import { logout } from "@/lib/api";
 import { useLoad } from "@/lib/hooks";
 import { useMe } from "./layout";
@@ -58,7 +59,7 @@ function Panel({ title, href, children }: { title: string; href?: string; childr
     <div className={`${card} flex min-w-0 flex-col gap-2`}>
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="font-semibold">{title}</h2>
-        {href && <Link href={href} className="shrink-0 text-sm text-blue-700">Xem tất cả</Link>}
+        {href && <Link href={href} className="shrink-0 text-sm text-indigo-600">Xem tất cả</Link>}
       </div>
       {children}
     </div>
@@ -79,7 +80,7 @@ function Bars({ rows, format }: { rows: [string, number][]; format: (v: number) 
             <span className="font-medium tabular-nums">{format(value)}</span>
           </div>
           <div className="mt-1 h-2 rounded-full bg-slate-100">
-            <div className="h-2 rounded-full bg-blue-600" style={{ width: `${(value / max) * 100}%` }} />
+            <div className="h-2 rounded-full bg-gradient-to-r from-indigo-500 to-violet-500" style={{ width: `${(value / max) * 100}%` }} />
           </div>
         </li>
       ))}
@@ -89,7 +90,7 @@ function Bars({ rows, format }: { rows: [string, number][]; format: (v: number) 
 
 function Budget({ label, spent, limit }: { label: string; spent: string; limit: string }) {
   const ratio = Number(limit) > 0 ? Number(spent) / Number(limit) : 0;
-  const [color, note] = ratio >= 1 ? ["bg-red-600", "⛔ Hết hạn mức"] : ratio >= 0.8 ? ["bg-amber-500", "⚠️ Gần hết"] : ["bg-blue-600", `còn ${usd(Math.max(Number(limit) - Number(spent), 0))}`];
+  const [color, note] = ratio >= 1 ? ["bg-red-600", "⛔ Hết hạn mức"] : ratio >= 0.8 ? ["bg-amber-500", "⚠️ Gần hết"] : ["bg-gradient-to-r from-indigo-500 to-violet-500", `còn ${usd(Math.max(Number(limit) - Number(spent), 0))}`];
   return (
     <div className="text-sm">
       <div className="flex justify-between">
@@ -143,39 +144,52 @@ export default function HomePage() {
   }
 
   const show = (ready: unknown, value: ReactNode) => (ready ? value : "…");
-  const stats: [string, ReactNode, string, string][] = [
-    ["Chờ duyệt", show(content.data, waiting.length), "video cần bạn xem", "/review"],
-    ["Đang sản xuất", show(content.data, running.length), `${broken.length} lỗi hoặc tạm dừng`, "/review"],
-    ["Lượt xem", show(videos.data, count(total("views"))), `${videos.data?.length ?? 0} video đã duyệt`, "/analytics"],
-    ["Tương tác", show(videos.data, count(total("likes") + total("comments") + total("shares"))), `${count(total("likes"))} thích · ${count(total("shares"))} chia sẻ`, "/analytics"],
-    ["Chi phí hôm nay", show(costs.data, usd(costs.data?.today_usd ?? 0)), `khoảng ${usd(costs.data?.estimate_per_video_usd ?? 0)} / video`, "/costs"],
-    ["Bình luận chưa xử lý", show(comments.data, unanswered.length), `${unanswered.filter((c) => c.intent_category === "complaint").length} khiếu nại`, "/community"],
-    ["Nhân viên AI", show(agents.data, agents.data?.length), `${busy} đang làm việc`, "/office"],
-    ["Phòng ban", show(departments.data, departments.data?.length), "trong văn phòng", "/staff"],
+  const stats: [string, ReactNode, string, string, IconName, string][] = [
+    ["Chờ duyệt", show(content.data, waiting.length), "video cần bạn xem", "/review", "review", "bg-amber-100 text-amber-700"],
+    ["Đang sản xuất", show(content.data, running.length), `${broken.length} lỗi hoặc tạm dừng`, "/review", "spark", "bg-violet-100 text-violet-700"],
+    ["Lượt xem", show(videos.data, count(total("views"))), `${videos.data?.length ?? 0} video đã duyệt`, "/analytics", "eye", "bg-sky-100 text-sky-700"],
+    ["Tương tác", show(videos.data, count(total("likes") + total("comments") + total("shares"))), `${count(total("likes"))} thích · ${count(total("shares"))} chia sẻ`, "/analytics", "heart", "bg-pink-100 text-pink-700"],
+    ["Chi phí hôm nay", show(costs.data, usd(costs.data?.today_usd ?? 0)), `khoảng ${usd(costs.data?.estimate_per_video_usd ?? 0)} / video`, "/costs", "money", "bg-emerald-100 text-emerald-700"],
+    ["Bình luận chưa xử lý", show(comments.data, unanswered.length), `${unanswered.filter((c) => c.intent_category === "complaint").length} khiếu nại`, "/community", "chat", "bg-rose-100 text-rose-700"],
+    ["Nhân viên AI", show(agents.data, agents.data?.length), `${busy} đang làm việc`, "/office", "users", "bg-indigo-100 text-indigo-700"],
+    ["Phòng ban", show(departments.data, departments.data?.length), "trong văn phòng", "/staff", "office", "bg-teal-100 text-teal-700"],
   ];
   const error = content.error || agents.error || costs.error || videos.error;
 
   return (
     <section className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">Chào {me.full_name}</h1>
-          <p className="text-slate-500">
+      <div className="relative flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-3xl bg-[#0d1324] p-5 text-white lg:p-7">
+        <div className="pointer-events-none absolute -right-16 -top-24 size-72 rounded-full bg-violet-600/40 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 right-40 size-64 rounded-full bg-cyan-500/30 blur-3xl" />
+        <div className="relative">
+          <h1 className="text-2xl font-bold lg:text-3xl">Chào {me.full_name}</h1>
+          <p className="text-sm text-slate-300">
             {workspace.name} · {workspace.role}
             {costs.data?.simulated && " · AI đang giả lập"}
           </p>
         </div>
-        <button type="button" onClick={() => logout().then(() => router.replace("/login"))} className={secondary}>
-          Đăng xuất
-        </button>
+        <div className="relative flex gap-2">
+          <Link href="/review" className="rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition hover:bg-indigo-50">
+            Tạo video mới
+          </Link>
+          <button type="button" onClick={() => logout().then(() => router.replace("/login"))} className="flex items-center gap-2 rounded-xl border border-white/20 px-4 py-2.5 text-sm transition hover:bg-white/10">
+            <Icon name="logout" className="size-4" />
+            Đăng xuất
+          </button>
+        </div>
       </div>
       <ErrorText>{error}</ErrorText>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {stats.map(([label, value, note, href]) => (
-          <Link key={label} href={href} className={`${card} hover:shadow-md`}>
-            <p className="text-sm text-slate-500">{label}</p>
-            <p className="text-2xl font-bold">{value}</p>
+        {stats.map(([label, value, note, href, icon, tint]) => (
+          <Link key={label} href={href} className={`${card} transition hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-lg`}>
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-sm text-slate-500">{label}</p>
+              <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${tint}`}>
+                <Icon name={icon} />
+              </span>
+            </div>
+            <p className="text-2xl font-bold tracking-tight">{value}</p>
             <p className="text-xs text-slate-500">{note}</p>
           </Link>
         ))}
@@ -213,9 +227,9 @@ export default function HomePage() {
           <h3 className="mt-2 text-sm font-semibold">Cần bạn duyệt</h3>
           {waiting.length === 0 && <Empty>Không có video nào đang chờ.</Empty>}
           {waiting.slice(0, 5).map((c) => (
-            <Link key={c.id} href="/review" className="flex justify-between gap-3 border-t border-slate-100 py-1.5 text-sm hover:text-blue-700">
+            <Link key={c.id} href="/review" className="flex justify-between gap-3 border-t border-slate-100 py-1.5 text-sm hover:text-indigo-600">
               <span className="truncate">{c.topic}</span>
-              <span className="text-blue-700">Xem</span>
+              <span className="text-indigo-600">Xem</span>
             </Link>
           ))}
         </Panel>
@@ -233,7 +247,7 @@ export default function HomePage() {
         <Panel title="Bình luận cần xử lý" href="/community">
           {comments.data && unanswered.length === 0 && <Empty>Đã xử lý hết.</Empty>}
           {unanswered.slice(0, 5).map((c) => (
-            <Link key={c.id} href="/community" className="border-t border-slate-100 py-1.5 text-sm hover:text-blue-700">
+            <Link key={c.id} href="/community" className="border-t border-slate-100 py-1.5 text-sm hover:text-indigo-600">
               <p className="truncate">{c.comment_text}</p>
               <p className="text-xs text-slate-500">{c.author_name ?? "Ẩn danh"} · {INTENT[c.intent_category ?? "other"]}</p>
             </Link>

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return (
-    <div className="fixed inset-0 z-20 flex items-end bg-black/40 lg:items-stretch lg:justify-end" onClick={onClose}>
+    <div className="fixed inset-0 z-20 flex items-end bg-slate-950/50 backdrop-blur-sm lg:items-stretch lg:justify-end" onClick={onClose}>
       <div
         role="dialog"
         aria-label={title}
@@ -31,6 +31,8 @@ export function ErrorText({ children }: { children: string }) {
   ) : null;
 }
 
-export const primary = "rounded-xl bg-blue-700 px-4 py-3 font-semibold text-white disabled:opacity-60";
-export const secondary = "rounded-xl border border-slate-300 px-4 py-3 disabled:opacity-60";
-export const card = "rounded-xl bg-white p-4 shadow-sm";
+export const primary =
+  "rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-3 font-semibold text-white shadow-md shadow-indigo-500/25 transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60";
+export const secondary =
+  "rounded-xl border border-slate-200 bg-white px-4 py-3 font-medium shadow-xs transition hover:border-indigo-300 hover:bg-indigo-50 active:scale-[0.98] disabled:opacity-60";
+export const card = "rounded-2xl border border-slate-200/70 bg-white p-4 shadow-[0_1px_2px_rgb(15_23_42/0.04),0_8px_24px_-12px_rgb(15_23_42/0.10)]";

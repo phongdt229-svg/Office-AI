@@ -50,7 +50,7 @@ export default function CommunityPage() {
         <div key={c.id} className={card}>
           <p className="text-xs font-semibold text-slate-500">{CATEGORY[c.intent_category]}</p>
           <p>{c.comment_text}</p>
-          {c.ai_reply_text && <p className="mt-1 rounded-lg bg-blue-50 p-2 text-sm">{c.ai_reply_text}</p>}
+          {c.ai_reply_text && <p className="mt-1 rounded-lg bg-indigo-50 p-2 text-sm">{c.ai_reply_text}</p>}
           {c.action_taken ? (
             <p className="text-sm text-green-700">{ACTIONS[c.action_taken as keyof typeof ACTIONS]}</p>
           ) : (
