@@ -2,7 +2,7 @@
 
 Nguồn: `ai_marketing_office.md` (PRD). Lập ngày 31/12/2026.
 
-## 0. Tiến độ (31/12/2026)
+## 0. Tiến độ (01/01/2027)
 
 Đã có code và test tự động; phần gọi dịch vụ ngoài chạy giả lập.
 
@@ -29,8 +29,10 @@ Chưa làm:
 - [x] Cảnh báo 80% hạn mức, gợi ý model, chi phí theo phòng ban, sửa phòng ban
 - [x] Phân vai nhân viên theo từng bước, hiệu ứng chuyển giao việc, cập nhật realtime
 - [x] Quản lý thành viên, đổi mật khẩu, giới hạn đăng nhập sai, test E2E
-- [x] Test E2E trong CI (chưa xác nhận chạy xanh trên GitHub)
-- [ ] Deploy staging, tải thử
+- [x] Test E2E trong CI (đã chạy xanh trên GitHub, commit `4c3ee1d`)
+- [x] Văn phòng 3D theo phòng ban, vai Quản lý điều phối, trang tổng quan chi tiết
+- [x] Tải thử trên máy dev (`apps/api/scripts/load_test.py`): 100 người cùng lúc, 0 lỗi, p95 khoảng 1,1 giây (một tiến trình API, chỉ request đọc)
+- [ ] Deploy staging, tải thử lại trên server đó
 - [ ] Hồ sơ app TikTok và Meta (bạn nộp)
 
 ## 1. Cần chốt trước khi code

@@ -1,5 +1,6 @@
 """Unit test, không cần database."""
 
+import asyncio
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -9,6 +10,7 @@ from fastapi import HTTPException
 
 from app.core.config import settings
 from app.core.deps import ROLE_RANK, require_role
+from app.core.limit import LimitConcurrency
 from app.core.security import (
     create_access_token,
     decode_access_token,
@@ -65,6 +67,9 @@ class FakeDb:
     def get(self, *_):
         return self.member
 
+    def commit(self):
+        pass
+
 
 class FakeUser:
     id = uuid.uuid4()
@@ -81,3 +86,25 @@ def test_role_matrix(role, minimum):
         with pytest.raises(HTTPException) as error:
             check(uuid.uuid4(), FakeUser(), db)
         assert error.value.status_code == 403
+
+
+def test_limit_concurrency_queues_extra_requests_but_not_streams():
+    active, peak = 0, 0
+
+    async def app(scope, receive, send):
+        nonlocal active, peak
+        active += 1
+        peak = max(peak, active)
+        await asyncio.sleep(0.01)
+        active -= 1
+
+    async def run(path):
+        nonlocal peak
+        peak = 0
+        limited = LimitConcurrency(app, limit=2)
+        scope = {"type": "http", "path": path}
+        await asyncio.gather(*(limited(scope, None, None) for _ in range(5)))
+        return peak
+
+    assert asyncio.run(run("/api/workspaces/x/content")) == 2
+    assert asyncio.run(run("/api/workspaces/x/office/stream")) == 5

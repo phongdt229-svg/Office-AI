@@ -28,6 +28,7 @@ def current_user(
     user = db.get(User, user_id)
     if user is None or not user.is_active:
         raise unauthorized
+    db.commit()
     return user
 
 
@@ -45,6 +46,8 @@ def require_role(minimum: str) -> Callable[..., WorkspaceMember]:
             raise HTTPException(404, "Không tìm thấy workspace")
         if ROLE_RANK[member.role] < ROLE_RANK[minimum]:
             raise HTTPException(403, "Không đủ quyền")
+        # Trả kết nối về pool trong lúc request chờ tới lượt chạy
+        db.commit()
         return member
 
     return check
