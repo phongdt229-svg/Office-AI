@@ -1,5 +1,7 @@
 // Icon nét 24x24, dùng chung cho menu và thẻ số liệu
 const PATHS = {
+  help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.600.300-1 .800-1 1.500v.700M12 17h.01",
+  menu: "M4 7h16M4 12h16M4 17h16",
   home: "M3 10.5 12 3l9 7.5M5 9.5V20h5v-6h4v6h5V9.5",
   office: "M4 21V5l8-2v18M12 8l8 2v11M3 21h18M7 8h2M7 12h2M7 16h2M15 13h2M15 17h2",
   review: "M9 12l2 2 4-4M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z",

@@ -12,7 +12,16 @@ type Costs = {
   monthly_limit_usd: string;
   by_agent: { agent: string; department: string; cost_usd: string }[];
   tips: string[];
+  ai_mode: string;
+  has_gemini: boolean;
 };
+
+// [mã, tên, giải thích]
+const AI_MODES = [
+  ["fake", "Giả lập", "Không gọi Gemini, không tốn tiền. Kịch bản mẫu, video nền màu không tiếng."],
+  ["script", "Tiết kiệm", "Gemini viết kịch bản thật; giọng đọc và hình vẫn giả lập."],
+  ["full", "Đầy đủ", "Gemini làm kịch bản, giọng đọc và hình. Tốn tiền nhất."],
+];
 
 function Meter({ label, used, limit }: { label: string; used: number; limit: number }) {
   const percent = limit > 0 ? Math.min((used / limit) * 100, 100) : 100;
@@ -47,6 +56,10 @@ export default function CostsPage() {
     (Number(data.today_usd) >= Number(data.daily_limit_usd) * 0.8 ||
       Number(data.month_usd) >= Number(data.monthly_limit_usd) * 0.8);
 
+  async function setMode(ai_mode: string) {
+    if (await action.run(() => send(`${base}/ai-mode`, "PUT", { ai_mode }))) costs.reload();
+  }
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const body = Object.fromEntries(new FormData(event.currentTarget));
@@ -58,6 +71,24 @@ export default function CostsPage() {
       <h1 className="text-2xl font-bold">Chi phí</h1>
       <ErrorText>{costs.error}</ErrorText>
       {nearLimit && <p role="alert" className="rounded-xl bg-red-100 p-3 text-sm text-red-800">Đã dùng từ 80% hạn mức trở lên. Vượt hạn mức, việc tạo video sẽ tạm dừng.</p>}
+      {data && (
+        <fieldset className={`${card} flex flex-col gap-2`} disabled={action.busy}>
+          <legend className="sr-only">Mức dùng AI</legend>
+          <h2 className="font-semibold">Mức dùng AI khi tạo video</h2>
+          {!data.has_gemini && <p className="text-sm text-amber-700">Máy chủ chưa có GEMINI_API_KEY (hoặc đang bật AI_SIMULATE) nên mức nào cũng giả lập.</p>}
+          <div className="grid gap-2 lg:grid-cols-3">
+            {AI_MODES.map(([id, name, detail]) => (
+              <label key={id} className="flex cursor-pointer gap-2 rounded-xl border border-slate-200 p-3 has-checked:border-indigo-500 has-checked:bg-indigo-50">
+                <input type="radio" name="ai_mode" checked={data.ai_mode === id} onChange={() => setMode(id)} />
+                <span>
+                  <span className="block font-medium">{name}</span>
+                  <span className="block text-sm text-slate-500">{detail}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
       {data?.tips.map((tip) => <p key={tip} className="rounded-xl bg-amber-100 p-3 text-sm text-amber-900">💡 {tip}</p>)}
       {data && (
         <div className="grid items-start gap-4 lg:grid-cols-2">

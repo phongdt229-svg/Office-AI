@@ -3,8 +3,17 @@
 import os
 
 os.environ.setdefault("JWT_SECRET", "test-secret-test-secret-test-secret-1234")
-# Test không bao giờ gọi dịch vụ thật, dù .env có khoá
-os.environ.update(GEMINI_API_KEY="", TELEGRAM_BOT_TOKEN="", PUBLISH_LIVE="false")
+# Test không bao giờ gọi dịch vụ thật, dù .env có khoá; .env đang dùng cũng không được đổi kết quả
+os.environ.update(
+    GEMINI_API_KEY="",
+    PUBLISH_LIVE="false",
+    MAINTENANCE_MODE="false",
+    ALLOW_REGISTRATION="true",
+    COOKIE_SECURE="false",
+    TRUST_PROXY_IP="false",
+    API_DOCS="false",
+    REGISTER_HOURLY_LIMIT="30",
+)
 
 import pytest
 from alembic import command

@@ -6,6 +6,7 @@ export type Me = {
   email: string;
   full_name: string;
   workspaces: { id: string; name: string; role: string }[];
+  invitations: { id: string; name: string; role: string }[];
 };
 
 async function send(path: string, init: RequestInit = {}) {

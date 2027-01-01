@@ -13,13 +13,19 @@ Nguồn: `ai_marketing_office.md` (PRD). Lập ngày 31/12/2026.
 | V3: phiên bản prompt, playground, audit log | Xong bản cơ bản |
 | Tìm kiếm, lọc; làm đẹp giao diện và cảnh 3D (mục 0.1) | Xong |
 | Gemini | Đã chạy thật (31/12/2026) |
-| Telegram, đăng Facebook/TikTok thật | Đã viết, **chưa thử** (cần token) |
+| Đăng Facebook/TikTok thật | Đã viết, **chưa thử** (cần token) |
 
 ### 0.1. Làm thêm ngoài plan (01/01/2027)
 
 Giao diện:
 - [x] Gắn logo (đăng nhập, menu, icon), làm mới giao diện theo màu logo
 - [x] Tìm kiếm không dấu và lọc theo ngày ở Duyệt bài, Bình luận, Nhật ký, Sản phẩm, Hiệu quả; Nhân sự, Tài khoản, Lịch nội dung chỉ tìm kiếm (migration `0007`, khi deploy chạy `alembic upgrade head`)
+- [x] Chọn mức dùng AI ở tab Chi phí: Giả lập / Tiết kiệm (Gemini chỉ viết kịch bản) / Đầy đủ (migration `0008`)
+- [x] Bỏ Telegram, thay bằng thông báo trên web (chuông, thông báo trình duyệt khi trang đang mở; migration `0009`)
+- [x] Trang bảo trì, bật tắt bằng `MAINTENANCE_MODE` trong `.env`
+- [x] Hướng dẫn cho người mới: khung từng bước theo vai trò, tự đánh dấu bước đã làm, tắt và mở lại được
+- [x] Trang Hướng dẫn: giải thích chi tiết từng mục, xử lý sự cố, tìm kiếm không dấu (nội dung ở `apps/web/lib/guide.ts`, đổi giao diện thì sửa theo)
+- [x] Điện thoại: thanh trên có nút ☰ mở menu đầy đủ (trước đó 8 trang không vào được)
 - [x] Trang Duyệt bài: tab theo trạng thái, danh sách gọn (bài chờ duyệt lên đầu), chi tiết bên cạnh, chọn nhiều tài khoản để đăng một lần
 
 Văn phòng 3D:
@@ -32,6 +38,40 @@ Còn lại:
 - [ ] Đo hiệu năng cảnh 3D trên điện thoại, thêm nút tắt cảnh ngoài trời nếu giật
 - [ ] Tính âm lịch theo lịch Việt Nam (hiện dùng lịch Trung Quốc, một số năm lệch, ví dụ Tết 2030)
 - [ ] Nếu bán sản phẩm: đổi nguồn hoặc mua gói Open-Meteo (gói miễn phí chỉ dùng phi thương mại)
+
+### 0.2. Pentest (01/01/2027, chạy trên máy dev)
+
+Không tìm thấy: truy cập chéo workspace, leo quyền, giả JWT, SQL injection, path traversal, upload file độc, lộ secret trong git; `npm audit`, `pip-audit`, `bandit` sạch.
+
+Đã sửa, chạy lại bộ pentest trên API cô lập đều qua, không còn lỗi 500:
+- [x] Người lạ khoá được tài khoản người khác: trình duyệt đã từng đăng nhập đúng có cookie thiết bị và bộ đếm riêng
+- [x] Rải mật khẩu, đăng ký hàng loạt: giới hạn chung (200 lần sai / 15 phút, 30 đăng ký / giờ); đặt `TRUST_PROXY_IP=true` thì giới hạn theo IP
+- [x] Thân request tối đa 1MB (file 51MB), mỗi người tối đa 10 luồng văn phòng
+- [x] Ký tự NUL, cron không bao giờ chạy, múi giờ quá dài, số quá lớn: trả 422 thay vì 500
+- [x] Thêm người đã có tài khoản chỉ tạo lời mời, họ đồng ý mới có quyền
+- [x] Dùng lại refresh token đã đổi thì đăng xuất mọi nơi; đổi mật khẩu vô hiệu access token cũ ngay (migration `0010`)
+- [x] `/api/docs` mặc định tắt (`API_DOCS=true` để mở), thêm CSP và HSTS, bỏ `X-Powered-By`
+
+Giới hạn còn lại:
+- Khi chưa có reverse proxy tin cậy, ai đó cố tình sai 200 lần sẽ chặn đăng nhập từ **thiết bị mới** trong 15 phút (thiết bị đã dùng vẫn vào được)
+- Đăng ký vẫn báo email đã tồn tại (muốn hết phải có xác thực email); hiện chỉ giới hạn số lượt
+- CSP còn cho phép script nội tuyến (`unsafe-inline`) do cách Next dựng trang
+- Giới hạn số luồng tính theo từng tiến trình API
+
+### 0.3. Unit test (01/01/2027)
+
+| Phần | Kết quả |
+|---|---|
+| API (`pytest`, PostgreSQL thật) | 81/81 qua, độ phủ 91% |
+| Web (`npm test`) | 6/6 qua |
+| E2E (Playwright, Chrome) | 4/4 qua, gồm màn hình điện thoại và kiểm tra CSP |
+| `ruff check`, `typecheck` | sạch |
+
+File test API: `test_unit` (22), `test_hardening` (15), `test_auth` (14), `test_features` (9), `test_growth` (5), `test_security` (5), `test_media` (4), `test_office` (3), `test_ai_mode` (2), `test_search` (1), `test_maintenance` (1).
+
+Còn thiếu:
+- [ ] `services/publishers.py` mới phủ 50%, `providers.py` 74% (phần gọi Facebook, TikTok, Gemini thật)
+- [ ] Web mới test `lib/api.ts` và `office/world.ts`, chưa có test component
 
 Làm khác plan:
 - Giao diện ưu tiên **desktop** (menu trái, nhiều cột) thay vì mobile-first như PRD, theo yêu cầu của bạn; màn hình hẹp vẫn có thanh đáy.
@@ -51,7 +91,7 @@ Chưa làm:
 - [x] Test E2E trong CI (đã chạy xanh trên GitHub, commit `4c3ee1d`)
 - [x] Văn phòng 3D theo phòng ban, vai Quản lý điều phối, trang tổng quan chi tiết
 - [x] Tải thử trên máy dev (`apps/api/scripts/load_test.py`): 100 người cùng lúc, 0 lỗi, p95 khoảng 1,1 giây (một tiến trình API, chỉ request đọc)
-- [x] Rà soát bảo mật mức ứng dụng (01/01/2027). Khi deploy còn phải: đặt `ALLOW_REGISTRATION=false`, `COOKIE_SECURE=true`, đổi mật khẩu PostgreSQL, giới hạn request theo IP và cỡ body ở reverse proxy, tắt `/api/docs` nếu không cần
+- [x] Rà soát bảo mật mức ứng dụng (01/01/2027). Khi deploy còn phải: đặt `ALLOW_REGISTRATION=false`, `COOKIE_SECURE=true`, đổi mật khẩu PostgreSQL, cho reverse proxy ghi đè `X-Forwarded-For` rồi đặt `TRUST_PROXY_IP=true`
 - [ ] Deploy staging, tải thử lại trên server đó
 - [ ] Hồ sơ app TikTok và Meta (bạn nộp)
 

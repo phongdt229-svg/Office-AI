@@ -1,4 +1,5 @@
 from decimal import Decimal
+from typing import Literal
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
@@ -8,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.db import get_db
 from app.core.deps import require_role
-from app.models import Agent, BudgetConfig, Department, UsageLog, WorkspaceMember
+from app.models import Agent, BudgetConfig, Department, UsageLog, Workspace, WorkspaceMember
 from app.services import ai, audit
 from app.services.providers import Usage
 
@@ -29,7 +30,17 @@ class BudgetIn(BaseModel):
     auto_pause_on_limit: bool = True
 
 
-def estimate_video(db: Session) -> Decimal:
+class AiModeIn(BaseModel):
+    ai_mode: Literal["fake", "script", "full"]
+
+
+# Những phần thật sự gọi Gemini ở mỗi mức
+PAID = {"fake": (), "script": ("script", "embedding"), "full": tuple(VIDEO_ESTIMATE)}
+
+
+def estimate_video(db: Session, mode: str) -> Decimal:
+    # Không có key thì mọi mức đều giả lập, vẫn tính giá để thử hạn mức
+    paid = PAID[mode] if settings.use_gemini else tuple(VIDEO_ESTIMATE)
     models = {
         "script": settings.text_model,
         "tts": settings.tts_model,
@@ -37,7 +48,7 @@ def estimate_video(db: Session) -> Decimal:
         "embedding": settings.embed_model,
     }
     return sum(
-        (ai.cost_of(ai.get_price(db, models[k]), u) for k, u in VIDEO_ESTIMATE.items()),
+        (ai.cost_of(ai.get_price(db, models[k]), VIDEO_ESTIMATE[k]) for k in paid),
         Decimal(0),
     )
 
@@ -63,6 +74,7 @@ def cost_summary(
     m: WorkspaceMember = Depends(require_role("viewer")), db: Session = Depends(get_db)
 ):
     day, month = ai.period_starts()
+    mode = ai.mode_of(db, m.workspace_id)
     config = db.scalar(select(BudgetConfig).where(BudgetConfig.workspace_id == m.workspace_id))
     rows = db.execute(
         select(Agent.name, Department.name, func.sum(UsageLog.cost_usd))
@@ -79,14 +91,28 @@ def cost_summary(
         "daily_limit_usd": config.daily_limit_usd if config else Decimal(5),
         "monthly_limit_usd": config.monthly_limit_usd if config else Decimal(100),
         "auto_pause_on_limit": config.auto_pause_on_limit if config else True,
-        "estimate_per_video_usd": estimate_video(db),
-        "simulated": not settings.use_gemini,
+        "estimate_per_video_usd": estimate_video(db, mode),
+        "ai_mode": mode,
+        "has_gemini": settings.use_gemini,
+        # video (giọng đọc, hình) đang giả
+        "simulated": not settings.use_gemini or mode != "full",
         "tips": model_tips(db, m.workspace_id),
         "by_agent": [
             {"agent": agent or "Hệ thống", "department": dept or "", "cost_usd": cost}
             for agent, dept, cost in rows
         ],
     }
+
+
+@router.put("/ai-mode", status_code=204)
+def put_ai_mode(
+    data: AiModeIn,
+    m: WorkspaceMember = Depends(require_role("admin")),
+    db: Session = Depends(get_db),
+):
+    db.get(Workspace, m.workspace_id).ai_mode = data.ai_mode
+    audit.record(db, m, "update_ai_mode", **data.model_dump())
+    db.commit()
 
 
 @router.put("/budget", status_code=204)

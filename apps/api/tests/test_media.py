@@ -2,7 +2,7 @@
 
 from decimal import Decimal
 
-from app.services import ai, media, telegram
+from app.services import ai, media, notifications
 from app.services.providers import FakeProvider, Usage
 from tests.test_features import add_agent, isolated, needs_ffmpeg, setup  # noqa: F401
 
@@ -49,7 +49,7 @@ def test_warns_once_when_crossing_eighty_percent(client, engine, monkeypatch):
         f"{base}/budget", json={"daily_limit_usd": 1, "monthly_limit_usd": 100}, headers=headers
     )
     messages = []
-    monkeypatch.setattr(telegram, "notify", lambda db, ws, text, *a: messages.append(text))
+    monkeypatch.setattr(notifications, "notify", lambda db, ws, text, *a: messages.append(text))
     usage = Usage(output=120_000)  # 0.30 USD mỗi lần
     with sessionmaker(engine, expire_on_commit=False)() as db:
         for _ in range(3):

@@ -17,9 +17,11 @@ os.environ.update(
     STORAGE_DIR=tempfile.mkdtemp(prefix="office-e2e-"),
     TASKS_EAGER="true",
     GEMINI_API_KEY="",
-    TELEGRAM_BOT_TOKEN="",
     PUBLISH_LIVE="false",
     COOKIE_SECURE="false",
+    MAINTENANCE_MODE="false",
+    ALLOW_REGISTRATION="true",
+    TRUST_PROXY_IP="false",
 )
 
 import uvicorn  # noqa: E402

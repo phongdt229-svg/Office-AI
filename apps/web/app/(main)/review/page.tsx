@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { type FormEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 import { card, ErrorText, primary, secondary, Sheet } from "@/components/ui";
 import { fileUrl } from "@/lib/api";
@@ -275,7 +276,7 @@ export default function ReviewPage() {
       <h1 className="text-2xl font-bold">Duyệt bài</h1>
       {costs.data?.simulated && (
         <p className="rounded-xl bg-amber-100 p-3 text-sm text-amber-900">
-          Chế độ giả lập: video chỉ có nền màu, phụ đề và không có tiếng.
+          Chế độ giả lập: video chỉ có nền màu, phụ đề và không có tiếng. <Link href="/costs" className="font-medium underline">Đổi mức dùng AI</Link>
         </p>
       )}
       <form onSubmit={create} className={`${card} flex flex-col gap-2 lg:flex-row lg:items-center`}>

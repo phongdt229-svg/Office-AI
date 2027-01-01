@@ -31,6 +31,9 @@ def publish_content(publication_id: str) -> None:
 
 @celery.task(name="run_schedules")
 def run_schedules() -> None:
+    # Lịch đến hạn trong lúc bảo trì sẽ chạy bù một lần khi mở lại
+    if settings.maintenance_mode:
+        return
     with database.SessionLocal() as session:
         created = scheduler.tick(session)
     for content_id in created:

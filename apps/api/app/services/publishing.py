@@ -8,7 +8,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.models import ContentItem, Publication, SocialAccount
-from app.services import crypto, publishers, storage, telegram
+from app.services import crypto, notifications, publishers, storage
 
 log = logging.getLogger(__name__)
 
@@ -42,7 +42,7 @@ def publish(db: Session, publication_id: uuid.UUID) -> None:
         log.warning("Đăng bài lỗi: %s", type(e).__name__)
         # Không tự đăng lại: có thể nền tảng đã nhận video. Người dùng kiểm tra rồi bấm lại.
         publication.status, publication.error_message = "failed", str(e)[:500]
-        telegram.notify(
+        notifications.notify(
             db,
             content.workspace_id,
             f"⚠️ Đăng '{content.topic}' lên {account.platform} thất bại.",

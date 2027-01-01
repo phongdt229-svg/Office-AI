@@ -9,8 +9,8 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session
 
-from app.models import BudgetConfig, ModelPricing, UsageLog, WorkflowRun
-from app.services import telegram
+from app.models import BudgetConfig, ModelPricing, UsageLog, WorkflowRun, Workspace
+from app.services import notifications
 from app.services.providers import Usage, get_provider
 
 TZ = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -104,7 +104,13 @@ def warn_near_limit(db: Session, workspace_id: uuid.UUID, added: Decimal) -> Non
         spent = spent_since(db, workspace_id, since)
         threshold = limit * WARN_AT
         if limit > 0 and spent - added < threshold <= spent:
-            telegram.notify(db, workspace_id, f"⚠️ Đã dùng ${spent:.2f} / ${limit} hạn mức {label}.")
+            notifications.notify(
+                db, workspace_id, f"⚠️ Đã dùng ${spent:.2f} / ${limit} hạn mức {label}."
+            )
+
+
+def mode_of(db: Session, workspace_id: uuid.UUID) -> str:
+    return db.scalar(select(Workspace.ai_mode).where(Workspace.id == workspace_id)) or "full"
 
 
 def call[T](
@@ -119,7 +125,7 @@ def call[T](
 ) -> T:
     log = reserve(db, workspace_id, model, estimate, run_id, agent_id)
     try:
-        result, usage = request(get_provider(), model)
+        result, usage = request(get_provider(mode_of(db, workspace_id)), model)
     except Exception:
         db.delete(log)
         db.commit()

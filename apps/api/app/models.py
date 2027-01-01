@@ -29,6 +29,8 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     full_name: Mapped[str] = mapped_column(String(150))
     is_active: Mapped[bool] = mapped_column(server_default=text("true"))
+    # Tăng lên để vô hiệu mọi access token đã cấp
+    token_version: Mapped[int] = mapped_column(server_default=text("0"))
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = now_column()
 
@@ -39,6 +41,8 @@ class Workspace(Base):
     id: Mapped[uuid.UUID] = uuid_pk()
     name: Mapped[str] = mapped_column(String(150))
     owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    # fake: giả lập hết; script: Gemini chỉ viết chữ, video giả; full: Gemini làm tất cả
+    ai_mode: Mapped[str] = mapped_column(String(10), server_default=text("'full'"))
     created_at: Mapped[datetime] = now_column()
 
 
@@ -49,6 +53,9 @@ class WorkspaceMember(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), primary_key=True)
     role: Mapped[str] = mapped_column(String(20))
     joined_at: Mapped[datetime] = now_column()
+    # true: đã được mời nhưng chưa đồng ý, chưa có quyền gì
+    invited: Mapped[bool] = mapped_column(server_default=text("false"))
+    notifications_read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     workspace: Mapped[Workspace] = relationship()
 
@@ -61,6 +68,8 @@ class RefreshToken(Base):
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Chỉ có khi token bị đổi lấy token mới (khác với đăng xuất)
+    rotated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = now_column()
 
 
@@ -231,15 +240,14 @@ class SceneAsset(Base):
     input_hash: Mapped[str] = mapped_column(String(64))
 
 
-class NotificationChannel(Base):
-    __tablename__ = "notification_channels"
+class Notification(Base):
+    __tablename__ = "notifications"
 
     id: Mapped[uuid.UUID] = uuid_pk()
     workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id"))
-    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
-    channel: Mapped[str] = mapped_column(String(20))
-    address: Mapped[str] = mapped_column(String(255))
-    is_enabled: Mapped[bool] = mapped_column(server_default=text("true"))
+    content_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("content_items.id"))
+    message: Mapped[str]
+    created_at: Mapped[datetime] = now_column()
 
 
 class Schedule(Base):

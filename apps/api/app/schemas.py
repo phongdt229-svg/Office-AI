@@ -54,6 +54,7 @@ class WorkspaceOut(BaseModel):
 
 class MeOut(UserOut):
     workspaces: list[WorkspaceOut]
+    invitations: list[WorkspaceOut]
 
 
 class MemberOut(BaseModel):
@@ -61,3 +62,4 @@ class MemberOut(BaseModel):
     email: str
     full_name: str
     role: str
+    invited: bool

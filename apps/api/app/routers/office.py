@@ -2,10 +2,11 @@
 
 import asyncio
 import json
+import time
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
@@ -21,6 +22,21 @@ router = APIRouter(prefix="/workspaces/{workspace_id}/office", tags=["office"])
 STREAM_SECONDS = 60
 POLL_SECONDS = 1
 HANDOFF_WINDOW = timedelta(seconds=30)
+MAX_STREAMS = 10
+# Người dùng -> {mã luồng: lúc hết hạn}. Đếm trong từng tiến trình API
+open_streams: dict[uuid.UUID, dict[object, float]] = {}
+
+
+def take_slot(user_id: uuid.UUID) -> object:
+    now = time.monotonic()
+    slots = open_streams.setdefault(user_id, {})
+    for key in [k for k, expires in slots.items() if expires < now]:
+        del slots[key]
+    if len(slots) >= MAX_STREAMS:
+        raise HTTPException(429, "Đang mở quá nhiều cửa sổ văn phòng, hãy đóng bớt")
+    slot = object()
+    slots[slot] = now + STREAM_SECONDS + 5
+    return slot
 
 
 def handoffs(db: Session, workspace_id: uuid.UUID) -> list[dict]:
@@ -74,25 +90,31 @@ def snapshot(workspace_id: uuid.UUID) -> str:
 
 
 @router.get("/stream")
-def stream(m: WorkspaceMember = Depends(require_role("viewer")), db: Session = Depends(get_db)):
-    workspace_id = m.workspace_id
+async def stream(
+    m: WorkspaceMember = Depends(require_role("viewer")), db: Session = Depends(get_db)
+):
+    workspace_id, user_id = m.workspace_id, m.user_id
+    slot = take_slot(user_id)
     db.close()  # không giữ kết nối database suốt thời gian stream
 
     async def events():
         loop = asyncio.get_running_loop()
         end = loop.time() + STREAM_SECONDS
         sent, quiet = None, 0
-        while True:
-            data = await run_in_threadpool(snapshot, workspace_id)
-            if data != sent:
-                sent, quiet = data, 0
-                yield f"data: {data}\n\n"
-            elif (quiet := quiet + 1) >= 10:
-                quiet = 0
-                yield ": giữ kết nối\n\n"
-            if loop.time() >= end:
-                return
-            await asyncio.sleep(POLL_SECONDS)
+        try:
+            while True:
+                data = await run_in_threadpool(snapshot, workspace_id)
+                if data != sent:
+                    sent, quiet = data, 0
+                    yield f"data: {data}\n\n"
+                elif (quiet := quiet + 1) >= 10:
+                    quiet = 0
+                    yield ": giữ kết nối\n\n"
+                if loop.time() >= end:
+                    return
+                await asyncio.sleep(POLL_SECONDS)
+        finally:
+            open_streams.get(user_id, {}).pop(slot, None)
 
     # no-transform: proxy của Next không nén, nếu nén thì sự kiện bị giữ lại
     headers = {"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"}

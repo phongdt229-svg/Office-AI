@@ -16,6 +16,15 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     # false: không cho tự đăng ký, quản trị viên thêm người ở tab Tài khoản
     allow_registration: bool = True
+    # Trần số lượt đăng ký mỗi giờ khi không biết IP của người gọi
+    register_hourly_limit: int = 30
+    # true: có reverse proxy ghi đè X-Forwarded-For, giới hạn thử mật khẩu theo IP
+    trust_proxy_ip: bool = False
+    # true: mở /api/docs và /api/openapi.json
+    api_docs: bool = False
+    # true: API từ chối mọi request, web hiện trang bảo trì, lịch tự động tạm dừng
+    maintenance_mode: bool = False
+    maintenance_message: str = "Hệ thống đang bảo trì, vui lòng quay lại sau."
     # Để trống: dùng bộ giả lập, không gọi Gemini
     gemini_api_key: str = ""
     # true: luôn dùng bộ giả lập, kể cả khi đã có key
@@ -30,7 +39,6 @@ class Settings(BaseSettings):
     redis_url: str = "redis://127.0.0.1:6380/0"
     # true: chạy tác vụ ngay trong tiến trình API, không cần worker
     tasks_eager: bool = False
-    telegram_bot_token: str = ""
     # Khoá mã hoá token mạng xã hội; để trống thì suy ra từ JWT_SECRET
     token_encryption_key: str = ""
     facebook_api_version: str = "v25.0"

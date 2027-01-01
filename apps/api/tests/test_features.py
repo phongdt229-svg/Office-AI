@@ -6,16 +6,15 @@ import uuid
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 from sqlalchemy.orm import sessionmaker
 
 from app.core import db as database
 from app.core.config import settings
-from app.models import ContentItem, NotificationChannel, SceneAsset, UsageLog
-from app.services import ai
+from app.models import SceneAsset, UsageLog
+from app.services import ai, notifications
 from app.services.media import subtitle
 from app.services.providers import Usage, parse_usage
-from app.telegram_bot import handle_decision, link_chat
 from app.worker import celery
 from app.workflows.content import Script, apply_pronunciation, find_banned
 from tests.test_auth import register
@@ -26,7 +25,6 @@ needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="cần FFmp
 @pytest.fixture(autouse=True)
 def isolated(engine, tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "gemini_api_key", "")
-    monkeypatch.setattr(settings, "telegram_bot_token", "")
     monkeypatch.setattr(settings, "storage_dir", tmp_path)
     monkeypatch.setattr(database, "SessionLocal", sessionmaker(engine, expire_on_commit=False))
     monkeypatch.setitem(celery.conf, "task_always_eager", True)
@@ -193,25 +191,20 @@ def test_pipeline_pauses_when_over_budget(client):
     assert "hạn mức" in item["error"]
 
 
-def test_telegram_decision_requires_linked_chat(client, engine):
+def test_notifications_are_listed_and_marked_read(client, engine):
     headers, base, workspace = setup(client)
+    other, other_base, _ = setup(client, "b@example.com")
     with sessionmaker(engine, expire_on_commit=False)() as db:
-        item = ContentItem(workspace_id=workspace, topic="x", video_url=f"{workspace}/videos/a")
-        db.add(item)
-        user_id = db.execute(text("SELECT id FROM users")).scalar_one()
-        db.add(
-            NotificationChannel(
-                workspace_id=workspace,
-                user_id=user_id,
-                channel="telegram",
-                address="pending:ma",
-                is_enabled=False,
-            )
-        )
-        db.commit()
-        assert handle_decision(db, "42", f"a:{item.id}") == "Bạn không có quyền duyệt"
-        assert not link_chat(db, "42", "sai")
-        assert link_chat(db, "42", "ma")
-        assert handle_decision(db, "99", f"a:{item.id}") == "Bạn không có quyền duyệt"
-        assert handle_decision(db, "42", f"a:{item.id}") == "Đã duyệt"
-        assert handle_decision(db, "42", f"r:{item.id}") == "Nội dung đã được xử lý"
+        notifications.notify(db, workspace, "Video đã xong")
+
+    data = client.get(f"{base}/notifications", headers=headers).json()
+    assert data["unread"] == 1
+    assert data["items"][0]["message"] == "Video đã xong"
+    # Không xem được thông báo của không gian khác
+    assert client.get(f"{other_base}/notifications", headers=other).json()["items"] == []
+    assert client.get(f"{base}/notifications", headers=other).status_code in (403, 404)
+    assert client.post(f"{base}/notifications/read", headers=other).status_code in (403, 404)
+
+    assert client.post(f"{base}/notifications/read", headers=headers).status_code == 204
+    data = client.get(f"{base}/notifications", headers=headers).json()
+    assert data["unread"] == 0 and data["items"][0]["unread"] is False

@@ -1,4 +1,4 @@
-"""Duyệt nội dung, dùng chung cho web và Telegram."""
+"""Duyệt nội dung, dùng chung cho các nơi cần duyệt."""
 
 import uuid
 from datetime import UTC, datetime

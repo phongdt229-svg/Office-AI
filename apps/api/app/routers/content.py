@@ -1,4 +1,3 @@
-import secrets
 import uuid
 from datetime import datetime
 from decimal import Decimal
@@ -14,14 +13,13 @@ from app.core.search import apply_filters
 from app.models import (
     Agent,
     ContentItem,
-    NotificationChannel,
     Product,
     RunStep,
     WorkflowRun,
     WorkspaceMember,
 )
 from app.routers.catalog import find_brand_kit, owned
-from app.services import review, telegram
+from app.services import review
 from app.worker import produce_content
 from app.workflows import content as pipeline
 
@@ -187,22 +185,3 @@ def decision(
     owned(db, ContentItem, content_id, m.workspace_id)
     if not review.decide(db, m, content_id, data.approve):
         raise HTTPException(409, "Nội dung không ở trạng thái chờ duyệt")
-
-
-@router.post("/telegram/link")
-def telegram_link(m: WorkspaceMember = Depends(editor), db: Session = Depends(get_db)):
-    me = telegram.call("getMe")
-    if me is None:
-        raise HTTPException(503, "Chưa cấu hình TELEGRAM_BOT_TOKEN hoặc không gọi được Telegram")
-    code = secrets.token_urlsafe(16)
-    db.add(
-        NotificationChannel(
-            workspace_id=m.workspace_id,
-            user_id=m.user_id,
-            channel="telegram",
-            address=f"pending:{code}",
-            is_enabled=False,
-        )
-    )
-    db.commit()
-    return {"url": f"https://t.me/{me['result']['username']}?start={code}"}

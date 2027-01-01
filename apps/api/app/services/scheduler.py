@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models import Schedule, Workflow
-from app.services import ai, telegram
+from app.services import ai, notifications
 from app.services.providers import Usage
 from app.workflows import content as pipeline
 
@@ -66,7 +66,9 @@ def tick(db: Session, now: datetime | None = None) -> list[uuid.UUID]:
             topic = pick_topic(db, schedule, workspace_id)
         except Exception as e:
             db.rollback()
-            telegram.notify(db, workspace_id, f"⚠️ Lịch tự động không chạy được: {str(e)[:200]}")
+            notifications.notify(
+                db, workspace_id, f"⚠️ Lịch tự động không chạy được: {str(e)[:200]}"
+            )
             continue
         created.append(pipeline.create_run(db, workspace_id, topic, triggered_by="schedule").id)
     return created

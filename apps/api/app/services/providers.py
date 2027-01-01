@@ -197,5 +197,35 @@ class FakeProvider:
         return [v / norm for v in vector], Usage(estimate_tokens(text))
 
 
-def get_provider() -> GeminiProvider | FakeProvider:
-    return GeminiProvider() if settings.use_gemini else FakeProvider()
+class FreeProvider(FakeProvider):
+    """Giả lập khi đang có key thật: không tốn tiền nên ghi chi phí 0."""
+
+    def json_text(self, model: str, prompt: str, schema: dict) -> tuple[dict, Usage]:
+        return super().json_text(model, prompt, schema)[0], Usage()
+
+    def speech(self, model: str, text: str) -> tuple[bytes, Usage]:
+        return super().speech(model, text)[0], Usage()
+
+    def image(self, model: str, prompt: str) -> tuple[bytes, Usage]:
+        return super().image(model, prompt)[0], Usage()
+
+    def embed(self, model: str, text: str) -> tuple[list[float], Usage]:
+        return super().embed(model, text)[0], Usage()
+
+
+class ScriptOnlyProvider(GeminiProvider):
+    """Gemini viết chữ; giọng đọc và hình (phần đắt nhất) thì giả lập."""
+
+    def speech(self, model: str, text: str) -> tuple[bytes, Usage]:
+        return FreeProvider().speech(model, text)
+
+    def image(self, model: str, prompt: str) -> tuple[bytes, Usage]:
+        return FreeProvider().image(model, prompt)
+
+
+def get_provider(mode: str = "full") -> GeminiProvider | FakeProvider:
+    if not settings.use_gemini:
+        return FakeProvider()
+    if mode == "fake":
+        return FreeProvider()
+    return ScriptOnlyProvider() if mode == "script" else GeminiProvider()

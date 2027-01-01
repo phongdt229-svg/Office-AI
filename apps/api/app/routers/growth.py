@@ -34,7 +34,7 @@ viewer, editor, admin = require_role("viewer"), require_role("editor"), require_
 
 class ScheduleIn(BaseModel):
     cron_expression: str
-    timezone: str = "Asia/Ho_Chi_Minh"
+    timezone: str = Field("Asia/Ho_Chi_Minh", max_length=64)
     input_mode: Literal["auto", "keyword"] = "auto"
     default_keywords: str | None = Field(None, max_length=2000)
     is_enabled: bool = True
@@ -93,13 +93,16 @@ def apply_schedule(schedule: Schedule, data: ScheduleIn) -> None:
         raise HTTPException(422, "Biểu thức cron không hợp lệ")
     try:
         ZoneInfo(data.timezone)
-    except (ZoneInfoNotFoundError, ValueError):
+    except (ZoneInfoNotFoundError, ValueError, OSError):
         raise HTTPException(422, "Múi giờ không hợp lệ") from None
     for key, value in data.model_dump().items():
         setattr(schedule, key, value)
-    schedule.next_run_at = scheduler.next_run(
-        data.cron_expression, data.timezone, datetime.now(UTC)
-    )
+    try:
+        schedule.next_run_at = scheduler.next_run(
+            data.cron_expression, data.timezone, datetime.now(UTC)
+        )
+    except ValueError:  # ví dụ ngày 31/02: đúng cú pháp nhưng không bao giờ đến
+        raise HTTPException(422, "Biểu thức cron không bao giờ chạy") from None
 
 
 def find_schedule(db: Session, item_id: uuid.UUID, workspace_id: uuid.UUID) -> Schedule:

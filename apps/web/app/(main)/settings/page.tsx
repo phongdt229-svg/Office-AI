@@ -1,8 +1,7 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
-import { card, ErrorText, primary, secondary } from "@/components/ui";
-import { api } from "@/lib/api";
+import type { FormEvent } from "react";
+import { card, ErrorText, primary } from "@/components/ui";
 import { send, useAction, useLoad } from "@/lib/hooks";
 import { useMe } from "../layout";
 
@@ -14,7 +13,6 @@ export default function SettingsPage() {
   const schedules = useLoad<Schedule[]>(`${base}/schedules`);
   const accounts = useLoad<Account[]>(`${base}/social-accounts`);
   const action = useAction();
-  const [telegramUrl, setTelegramUrl] = useState("");
 
   async function addSchedule(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -43,7 +41,7 @@ export default function SettingsPage() {
       <h1 className="text-2xl font-bold">Tự động hoá và kết nối</h1>
       <ErrorText>{action.error}</ErrorText>
 
-      <div className="grid items-start gap-4 lg:grid-cols-3">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
       <div className={`${card} flex flex-col gap-2`}>
         <h2 className="font-semibold">Lịch tạo video hằng ngày</h2>
         {schedules.data?.map((s) => (
@@ -77,18 +75,6 @@ export default function SettingsPage() {
           <input name="access_token" type="password" placeholder="Access token" autoComplete="new-password" required className="field" />
           <button disabled={action.busy} className={primary}>Kết nối</button>
         </form>
-      </div>
-
-      <div className={`${card} flex flex-col gap-2`}>
-        <h2 className="font-semibold">Telegram</h2>
-        <button
-          type="button"
-          className={secondary}
-          onClick={() => action.run(async () => setTelegramUrl((await api<{ url: string }>(`${base}/telegram/link`, { method: "POST" })).url))}
-        >
-          Tạo liên kết nhận thông báo
-        </button>
-        {telegramUrl && <a href={telegramUrl} target="_blank" rel="noreferrer" className="text-indigo-600">Mở Telegram và bấm Start</a>}
       </div>
       </div>
     </section>

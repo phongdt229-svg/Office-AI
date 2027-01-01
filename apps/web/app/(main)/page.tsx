@@ -19,6 +19,7 @@ const LINKS = [
   ["/settings", "⚙️ Tự động hoá"],
   ["/audit", "📜 Nhật ký"],
   ["/account", "👤 Tài khoản"],
+  ["/guide", "❓ Hướng dẫn"],
 ];
 
 type Content = { id: string; topic: string; status: string; approval_status: string };

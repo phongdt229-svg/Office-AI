@@ -23,7 +23,7 @@ from app.models import WorkspaceMember
 
 def test_access_token_round_trip():
     user_id = uuid.uuid4()
-    assert decode_access_token(create_access_token(user_id)) == user_id
+    assert decode_access_token(create_access_token(user_id, 3)) == (user_id, 3)
 
 
 def test_expired_token_is_rejected():

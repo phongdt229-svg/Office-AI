@@ -7,7 +7,7 @@ import { api, changePassword } from "@/lib/api";
 import { FilterBar, NoResult, useFilters } from "@/components/filters";
 import { useMe } from "../layout";
 
-type Member = { user_id: string; email: string; full_name: string; role: string };
+type Member = { user_id: string; email: string; full_name: string; role: string; invited: boolean };
 const ROLES = ["owner", "admin", "editor", "viewer"];
 
 function Password() {
@@ -69,7 +69,10 @@ function Members({ base }: { base: string }) {
       {filters.active && shown?.length === 0 && <NoResult />}
       {shown?.map((m) => (
         <div key={m.user_id} className="flex flex-wrap items-center gap-2 border-t border-slate-100 py-2 text-sm">
-          <p className="flex-1">{m.full_name} <span className="text-slate-500">{m.email}</span></p>
+          <p className="flex-1">
+            {m.full_name} <span className="text-slate-500">{m.email}</span>
+            {m.invited && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">Chờ đồng ý</span>}
+          </p>
           <select aria-label={`Vai trò của ${m.email}`} value={m.role} onChange={(e) => change(`${base}/members/${m.user_id}`, "PUT", { role: e.target.value })} className="rounded-lg border border-slate-300 px-2 py-1">
             {ROLES.map((r) => <option key={r}>{r}</option>)}
           </select>

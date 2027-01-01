@@ -23,11 +23,10 @@ npm install
 Hằng ngày, mỗi lệnh một terminal:
 
 ```powershell
-cd apps/api; .venv\Scripts\uvicorn app.main:app --reload   # http://127.0.0.1:8000/api/docs
+cd apps/api; .venv\Scripts\uvicorn app.main:app --reload   # đặt API_DOCS=true trong .env để xem /api/docs
 cd apps/web; npm run dev                                    # http://localhost:3000
 cd apps/api; .venv\Scripts\celery -A app.worker.celery worker --pool=solo   # dựng video, đăng bài
 cd apps/api; .venv\Scripts\celery -A app.worker.celery beat                  # lịch tự động
-cd apps/api; .venv\Scripts\python -m app.telegram_bot                        # nếu dùng Telegram
 ```
 
 Sau khi kéo code mới: `docker compose up -d`, `pip install -r requirements.txt`, `alembic upgrade head`, `npm install`.
@@ -37,10 +36,23 @@ Sau khi kéo code mới: `docker compose up -d`, `pip install -r requirements.tx
 | Biến | Tác dụng | Để trống / false |
 |---|---|---|
 | `GEMINI_API_KEY` | Gọi Gemini thật | Giả lập: video nền màu, không tiếng |
-| `TELEGRAM_BOT_TOKEN` | Thông báo và nút Duyệt/Huỷ | Không gửi |
 | `PUBLISH_LIVE=true` | Đăng thật lên Facebook/TikTok | Đăng giả lập |
 
-Đặt `AI_SIMULATE=true` để chạy giả lập mà không cần xoá key. Gemini đã chạy thử được. Telegram, Facebook, TikTok thật **chưa được thử**. Nên đặt hạn mức thấp ở tab Chi phí trước lần chạy đầu.
+Đặt `AI_SIMULATE=true` để chạy giả lập mà không cần xoá key. Gemini đã chạy thử được. Facebook, TikTok thật **chưa được thử**. Nên đặt hạn mức thấp ở tab Chi phí trước lần chạy đầu.
+
+## Giới hạn và bảo mật
+
+| Biến | Tác dụng | Mặc định |
+|---|---|---|
+| `TRUST_PROXY_IP=true` | Giới hạn đăng nhập, đăng ký theo IP. Chỉ bật khi reverse proxy **ghi đè** `X-Forwarded-For` | `false` |
+| `REGISTER_HOURLY_LIMIT` | Số đăng ký mỗi giờ khi không biết IP | `30` |
+| `API_DOCS=true` | Mở `/api/docs` | `false` |
+
+Bị báo "Thử quá nhiều lần": chờ 15 phút, hoặc xoá bộ đếm bằng `docker compose exec db psql -U office -d office_ai -c "delete from login_attempts"`.
+
+## Bảo trì
+
+Đặt `MAINTENANCE_MODE=true` trong `.env` rồi khởi động lại API, worker và beat. Web đang chạy tự chuyển sang trang bảo trì trong khoảng 20 giây, không cần build lại. Đặt `false` rồi khởi động lại để mở. Lời nhắn đổi bằng `MAINTENANCE_MESSAGE`.
 
 ## Kiểm tra
 

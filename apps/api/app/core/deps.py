@@ -22,11 +22,11 @@ def current_user(
     if credentials is None:
         raise unauthorized
     try:
-        user_id = decode_access_token(credentials.credentials)
+        user_id, version = decode_access_token(credentials.credentials)
     except (jwt.InvalidTokenError, ValueError):
         raise unauthorized from None
     user = db.get(User, user_id)
-    if user is None or not user.is_active:
+    if user is None or not user.is_active or user.token_version != version:
         raise unauthorized
     db.commit()
     return user
@@ -41,7 +41,7 @@ def require_role(minimum: str) -> Callable[..., WorkspaceMember]:
         db: Session = Depends(get_db),
     ) -> WorkspaceMember:
         member = db.get(WorkspaceMember, (workspace_id, user.id))
-        if member is None:
+        if member is None or member.invited:
             # 404 để không lộ workspace của người khác có tồn tại hay không
             raise HTTPException(404, "Không tìm thấy workspace")
         if ROLE_RANK[member.role] < ROLE_RANK[minimum]:

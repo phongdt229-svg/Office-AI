@@ -25,7 +25,7 @@ from app.models import (
     Workflow,
     WorkflowRun,
 )
-from app.services import ai, media, storage, telegram
+from app.services import ai, media, notifications, storage
 from app.services.providers import ProviderError, Usage, estimate_tokens
 
 log = logging.getLogger(__name__)
@@ -416,7 +416,7 @@ def produce(db: Session, content_id: uuid.UUID, agent_id: uuid.UUID | None = Non
     except ai.BudgetExceeded as e:
         finish(db, run_id, "paused_budget")
         pipeline.set_agent("budget_paused", "idle")
-        telegram.notify(db, workspace_id, f"⛔ Tạm dừng '{topic}': {e}")
+        notifications.notify(db, workspace_id, f"⛔ Tạm dừng '{topic}': {e}")
         return
     except Exception as e:
         log.exception("Pipeline lỗi cho content %s", content_id)
@@ -427,4 +427,4 @@ def produce(db: Session, content_id: uuid.UUID, agent_id: uuid.UUID | None = Non
         return
     finish(db, run_id, "waiting_approval")
     pipeline.set_agent("waiting_approval", "idle")
-    telegram.notify(db, workspace_id, f"🎬 Video '{topic}' đã xong, chờ duyệt.", content_id)
+    notifications.notify(db, workspace_id, f"🎬 Video '{topic}' đã xong, chờ duyệt.", content_id)
