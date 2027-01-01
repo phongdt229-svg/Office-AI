@@ -5,7 +5,8 @@ import { RoundedBox } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import type { Group, MeshStandardMaterial } from "three";
-import { Mall, Pickleball } from "./places";
+import { type Area, Forest, Mountains } from "./nature";
+import { Mall, Park, Pickleball } from "./places";
 import { Playground } from "./playground";
 
 const GROUND = -0.5; // đáy sàn văn phòng
@@ -253,8 +254,29 @@ export function Scenery({ width, depth, night, dry }: { width: number; depth: nu
   const dashes = Array.from({ length: 40 }, (_, i) => -REACH + i * 1.7);
   const clearOf = (v: number, road: number) => Math.abs(v - road) > STOP + 0.4;
 
+  const buildings = [
+    { x: -hw - 6, z: -hd + 2, size: [3, 3.4, 3] as Vec, color: "#fca5a5" },
+    { x: -hw - 6.5, z: hd - 3, size: [2.6, 2.4, 3.4] as Vec, color: "#fde68a" },
+    { x: -hw + 2, z: -hd - 6, size: [3.4, 4, 2.6] as Vec, color: "#a5b4fc" },
+    { x: 1, z: -hd - 6.5, size: [3, 2.6, 2.8] as Vec, color: "#99f6e4" },
+    { x: hw - 1.5, z: -hd - 6, size: [2.8, 3.6, 2.6] as Vec, color: "#f5d0fe" },
+  ];
+  // Chỗ đã có công trình thì không trồng rừng
+  const clear: Area[] = [
+    [-hw - 3.5, hw + 2, -hd - 3.5, hd + 2], // văn phòng và hàng cây sát tường
+    [roadX - 4.5, roadX + 4.5, -99, 99], // hai con đường
+    [-99, 99, roadZ - 4, roadZ + 4.5],
+    [-9.5, 5.5, roadZ, roadZ + 13], // khu vui chơi
+    [4, 17, roadZ, roadZ + 11.5], // sân pickleball
+    [roadX, roadX + 13, -3, 10], // trung tâm thương mại
+    [-hw - 16.5, -hw - 2.5, -8, 8], // công viên
+    ...buildings.map(({ x, z }): Area => [x - 2.8, x + 2.8, z - 2.8, z + 2.8]),
+  ];
+
   return (
     <group>
+      <Mountains ground={GROUND} night={night} />
+      <Forest clear={clear} ground={GROUND} night={night} />
       <Flat size={[240, 240]} position={[0, GROUND - 0.03, 0]} color={grass} />
       {/* Vỉa hè quanh văn phòng */}
       <Flat size={[width + 2.4, depth + 2.4]} position={[0, GROUND - 0.015, 0]} color={pave} />
@@ -295,13 +317,7 @@ export function Scenery({ width, depth, night, dry }: { width: number; depth: nu
         <Lamp key={`lz${k}`} position={[hw + 1.5, GROUND, k * depth]} night={night} />
       ))}
 
-      {[
-        { x: -hw - 6, z: -hd + 2, size: [3, 3.4, 3] as Vec, color: "#fca5a5" },
-        { x: -hw - 6.5, z: hd - 3, size: [2.6, 2.4, 3.4] as Vec, color: "#fde68a" },
-        { x: -hw + 2, z: -hd - 6, size: [3.4, 4, 2.6] as Vec, color: "#a5b4fc" },
-        { x: 1, z: -hd - 6.5, size: [3, 2.6, 2.8] as Vec, color: "#99f6e4" },
-        { x: hw - 1.5, z: -hd - 6, size: [2.8, 3.6, 2.6] as Vec, color: "#f5d0fe" },
-      ].map((b) => (
+      {buildings.map((b) => (
         <Building key={`${b.x}${b.z}`} position={[b.x, GROUND, b.z]} size={b.size} color={b.color} night={night} />
       ))}
 
@@ -313,6 +329,10 @@ export function Scenery({ width, depth, night, dry }: { width: number; depth: nu
       <Playground position={[-2, GROUND, roadZ + 7.4]} kids={dry && !night} night={night} />
       <Pickleball position={[10.5, GROUND, roadZ + 6.6]} play={dry} night={night} />
       <Mall position={[roadX + 7.8, GROUND, 2.5]} night={night} />
+      <Park position={[-hw - 9.5, GROUND, 0]} people={dry && !night} night={night} />
+      {[[-5, -5.4], [-2.6, -5], [2.6, -5.4], [5, -4.6], [-5, -2.2], [5, -2], [-5, 2], [5, 2.4], [-5, 5.4], [-2.4, 5.2], [2.4, 5.4], [5, 5]].map(([x, z], i) => (
+        <Tree key={`park${i}`} position={[-hw - 9.5 + x, GROUND, z]} pine={i % 3 === 0} scale={1.1 + (i % 3) * 0.2} />
+      ))}
       <Walker from={roadX + 4.8} to={roadX + 10.5} z={7.2} speed={0.8} color="#ec4899" />
       <Walker from={roadX + 5} to={roadX + 11} z={7.7} speed={0.55} color="#0ea5e9" />
 

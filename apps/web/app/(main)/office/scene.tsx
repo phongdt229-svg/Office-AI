@@ -442,9 +442,9 @@ function Rig({ focus, width, depth }: { focus: Zone | undefined; width: number; 
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
   const { size } = useThree();
   const moving = useRef(true);
-  const span = focus ? 8 : width + depth + 11;
+  const span = focus ? 8 : width + depth + 20;
   const zoom = Math.min(size.width / (span * 0.74), size.height / (span * 0.45 + 2.5));
-  const target = useMemo(() => new Vector3(focus?.center[0] ?? 0.5, 0.4, focus?.center[2] ?? 4), [focus?.center[0], focus?.center[2]]);
+  const target = useMemo(() => new Vector3(focus?.center[0] ?? -3.5, 0.4, focus?.center[2] ?? 0), [focus?.center[0], focus?.center[2]]);
 
   useEffect(() => { moving.current = true; }, [target, zoom]);
   useFrame(({ camera }, delta) => {
@@ -481,6 +481,7 @@ export default function Scene({ agents, handoffs, onSelect }: { agents: OfficeAg
   // Trời xấu thì tối và xám hơn
   const dim = weather === "storm" ? 0.55 : weather === "rain" ? 0.7 : weather === "cloudy" || weather === "fog" || weather === "snow" ? 0.85 : 1;
   const [focusId, setFocus] = useState<string | null>(null);
+  const [menu, setMenu] = useState(false);
   const theme = night ? THEMES.night : THEMES.day;
   const { zones, desks, width, depth, zoneW, zoneD, loungeZ, aisles } = layout(agents);
   const spots = useMemo(() => loungeSpots(width, loungeZ), [width, loungeZ]);
@@ -599,14 +600,21 @@ export default function Scene({ agents, handoffs, onSelect }: { agents: OfficeAg
           </div>
         )}
       </div>
-      <div className="absolute inset-x-3 bottom-3 flex gap-2 overflow-x-auto">
-        <button type="button" onClick={() => setFocus(null)} aria-pressed={!focus} className={`${glass} shrink-0 ${focus ? "" : "ring-2 ring-indigo-400"}`}>Toàn cảnh</button>
-        {[...zones, lounge].map((z) => (
-          <button key={z.id} type="button" onClick={() => setFocus(z.id)} aria-pressed={focus?.id === z.id} className={`${glass} shrink-0 ${focus?.id === z.id ? "ring-2 ring-indigo-400" : ""}`}>
-            <span className="mr-1.5 inline-block size-2.5 rounded-full" style={{ background: z.color }} />
-            {z.name}
-          </button>
-        ))}
+      {/* Gom các khu vào một nút, bấm mới mở danh sách */}
+      <div className="absolute bottom-3 left-3 flex max-h-[70%] max-w-[calc(100%-1.5rem)] flex-col items-start gap-2">
+        {menu && (
+          <div className={`grid w-96 max-w-full grid-cols-2 gap-1 overflow-y-auto !rounded-2xl !p-2 ${glass}`}>
+            {[null, ...zones, lounge].map((z) => (
+              <button key={z?.id ?? "all"} type="button" onClick={() => { setFocus(z?.id ?? null); setMenu(false); }} aria-pressed={focus?.id === z?.id} className={`flex items-center gap-2 rounded-lg px-2 py-1 text-left ${focus?.id === z?.id ? "bg-indigo-500 text-white" : "hover:bg-indigo-500/15"}`}>
+                <span className="size-2.5 shrink-0 rounded-full" style={{ background: z?.color ?? "#94a3b8" }} />
+                <span className="truncate">{z?.name ?? "Toàn cảnh"}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <button type="button" onClick={() => setMenu(!menu)} aria-expanded={menu} className={`${glass} shrink-0`}>
+          📍 {focus?.name ?? "Toàn cảnh"} {menu ? "▾" : "▴"}
+        </button>
       </div>
     </div>
   );

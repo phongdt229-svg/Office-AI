@@ -127,3 +127,63 @@ export function Mall({ position, night }: { position: Vec; night: boolean }) {
     </group>
   );
 }
+
+// Công viên cây xanh: thảm cỏ, lối đi, hồ có đài phun, ghế đá, luống hoa. Cây do Scenery trồng
+export function Park({ position, people, night }: { position: Vec; people: boolean; night: boolean }) {
+  const path = night ? "#57534e" : "#e7d8b5";
+  const water = night ? "#1e4e79" : "#60c3ee";
+  return (
+    <group position={position}>
+      <Block args={[12, 0.05, 13]} position={[0, 0.02, 0]} color={night ? "#21473a" : "#86cf7a"} />
+      <Block args={[12, 0.02, 1.1]} position={[0, 0.055, 0]} color={path} />
+      <Block args={[1.1, 0.02, 13]} position={[0, 0.06, 0]} color={path} />
+      {/* Hồ tròn và đài phun giữa công viên */}
+      <Pole position={[0, 0.14, 0]} height={0.22} r={2.1} color="#cbd5e1" />
+      <Pole position={[0, 0.17, 0]} height={0.2} r={1.85} color={water} />
+      <Pole position={[0, 0.5, 0]} height={0.6} r={0.14} color="#e2e8f0" />
+      {Array.from({ length: 14 }, (_, i) => (
+        <Moving key={i} move={(g, t) => {
+          const k = (t * 0.8 + i / 14) % 1;
+          const a = i * 2.4;
+          g.position.set(Math.cos(a) * k * 1.1, 0.8 + Math.sin(k * Math.PI) * 0.9 - k * 0.5, Math.sin(a) * k * 1.1);
+        }}>
+          <mesh>
+            <sphereGeometry args={[0.07, 8, 8]} />
+            <meshStandardMaterial color="#e0f2fe" emissive="#bae6fd" emissiveIntensity={0.6} />
+          </mesh>
+        </Moving>
+      ))}
+      {[[-3, -3.4], [3, -3.4], [-3, 3.4], [3, 3.4]].map(([x, z], bed) => (
+        <group key={bed} position={[x, 0, z]}>
+          <Pole position={[0, 0.09, 0]} height={0.1} r={0.85} color="#92603a" />
+          {Array.from({ length: 12 }, (_, i) => (
+            <mesh key={i} position={[Math.cos(i * 2.4) * (0.15 + (i % 4) * 0.17), 0.24, Math.sin(i * 2.4) * (0.15 + (i % 4) * 0.17)]}>
+              <icosahedronGeometry args={[0.14, 0]} />
+              <meshStandardMaterial color={["#f472b6", "#facc15", "#fb7185", "#a78bfa"][(bed + i % 2) % 4]} flatShading />
+            </mesh>
+          ))}
+        </group>
+      ))}
+      {/* Ghế đá dọc lối đi */}
+      {[-4.2, 4.2].map((x) => (
+        <group key={x} position={[x, 0, -0.95]}>
+          <Block args={[1.4, 0.1, 0.45]} position={[0, 0.35, 0]} color="#b45309" />
+          <Block args={[1.4, 0.35, 0.08]} position={[0, 0.58, -0.22]} color="#b45309" />
+          {[-0.55, 0.55].map((leg) => <Block key={leg} args={[0.1, 0.32, 0.4]} position={[leg, 0.17, 0]} color="#475569" />)}
+          {people && <Kid color={x < 0 ? "#0ea5e9" : "#f97316"} position={[0.25, 0.28, 0]} />}
+        </group>
+      ))}
+      {people &&
+        ["#ef4444", "#8b5cf6"].map((color, i) => (
+          <Moving key={color} move={(g, t) => {
+            const k = (t * 0.07 + i * 0.5) % 1;
+            g.position.set(i ? 0.25 : -5.5 + Math.abs(k * 2 - 1) * 11, 0.05, i ? -6 + Math.abs(k * 2 - 1) * 12 : 0.25);
+          }}>
+            <group scale={1.2}>
+              <Kid color={color} />
+            </group>
+          </Moving>
+        ))}
+    </group>
+  );
+}
