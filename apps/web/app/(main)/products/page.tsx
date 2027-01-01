@@ -4,6 +4,7 @@ import { type FormEvent, useState } from "react";
 import { card, ErrorText, primary, secondary, Sheet } from "@/components/ui";
 import { api } from "@/lib/api";
 import { send, useAction, useLoad } from "@/lib/hooks";
+import { FilterBar, NoResult, useFilters } from "@/components/filters";
 import { useMe } from "../layout";
 
 type Product = {
@@ -14,12 +15,15 @@ type Product = {
   promotion_info: string | null;
   purchase_url: string | null;
   media_assets: string[];
+  created_at: string;
 };
 
 export default function ProductsPage() {
   const base = `/workspaces/${useMe().workspaces[0].id}`;
   const products = useLoad<Product[]>(`${base}/products`);
   const action = useAction();
+  const filters = useFilters();
+  const shown = products.data?.filter((x) => filters.match(x.name, x.usp, x.promotion_info) && filters.inRange(x.created_at));
   const [editing, setEditing] = useState<Partial<Product> | null>(null);
 
   async function done(ok: boolean) {
@@ -46,8 +50,10 @@ export default function ProductsPage() {
     <section className="flex flex-col gap-3">
       <h1 className="text-2xl font-bold">Sản phẩm</h1>
       <ErrorText>{products.error}</ErrorText>
+      <FilterBar filters={filters} placeholder="Tìm sản phẩm" />
+      {filters.active && shown?.length === 0 && <NoResult />}
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-      {products.data?.map((p) => (
+      {shown?.map((p) => (
         <button key={p.id} type="button" onClick={() => setEditing(p)} className={`${card} text-left`}>
           <p className="font-semibold">{p.name}</p>
           <p className="text-sm text-slate-500">

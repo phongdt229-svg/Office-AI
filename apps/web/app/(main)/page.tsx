@@ -7,6 +7,7 @@ import { Icon, type IconName } from "@/components/icons";
 import { card, ErrorText } from "@/components/ui";
 import { logout } from "@/lib/api";
 import { useLoad } from "@/lib/hooks";
+import { ACTION_LABELS } from "@/lib/labels";
 import { useMe } from "./layout";
 
 const LINKS = [
@@ -38,18 +39,6 @@ type Planned = { id: string; topic: string; at: string; planned: boolean; public
 type Log = { action: string; user: string | null; at: string };
 
 const INTENT: Record<string, string> = { price_inquiry: "Hỏi giá", praise: "Khen", complaint: "Khiếu nại", spam: "Spam", other: "Khác" };
-const ACTION: Record<string, string> = {
-  create_department: "Thêm phòng ban",
-  update_department: "Sửa phòng ban",
-  create_agent: "Thêm nhân viên",
-  update_agent: "Sửa nhân viên",
-  create_product: "Thêm sản phẩm",
-  approve_content: "Duyệt video",
-  publish_content: "Đăng video",
-  create_schedule: "Tạo lịch tự động",
-  connect_account: "Kết nối kênh",
-  update_budget: "Đổi ngân sách",
-};
 
 const usd = (v: string | number) => `$${Number(v).toFixed(2)}`;
 const count = (v: number) => v.toLocaleString("vi-VN");
@@ -275,7 +264,7 @@ export default function HomePage() {
             {logs.data.length === 0 && <Empty>Chưa có hoạt động.</Empty>}
             {logs.data.slice(0, 6).map((log, i) => (
               <div key={i} className="flex justify-between gap-3 border-t border-slate-100 py-1.5 text-sm">
-                <span className="truncate">{ACTION[log.action] ?? log.action} · <span className="text-slate-500">{log.user ?? "Hệ thống"}</span></span>
+                <span className="truncate">{ACTION_LABELS[log.action] ?? log.action} · <span className="text-slate-500">{log.user ?? "Hệ thống"}</span></span>
                 <span className="shrink-0 text-slate-500">{new Date(log.at).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" })}</span>
               </div>
             ))}

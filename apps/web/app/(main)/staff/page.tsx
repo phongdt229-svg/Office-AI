@@ -3,6 +3,7 @@
 import { type FormEvent, useState } from "react";
 import { card, ErrorText, primary, secondary, Sheet } from "@/components/ui";
 import { send, useAction, useLoad } from "@/lib/hooks";
+import { FilterBar, NoResult, useFilters } from "@/components/filters";
 import { useMe } from "../layout";
 import { Playground } from "./playground";
 
@@ -36,6 +37,11 @@ export default function StaffPage() {
   const agents = useLoad<Agent[]>(`${base}/agents`);
   const models = useLoad<string[]>(`${base}/models`);
   const action = useAction();
+  const filters = useFilters();
+  // Tên phòng khớp thì hiện cả phòng, không thì chỉ hiện người khớp
+  const membersOf = (d: Department) =>
+    (agents.data ?? []).filter((a) => a.department_id === d.id && (filters.match(d.name) || filters.match(a.name, a.role_title)));
+  const shown = departments.data?.filter((d) => filters.match(d.name) || membersOf(d).length > 0);
   const [editing, setEditing] = useState<Partial<Agent> | null>(null);
   const [department, setDepartment] = useState<Department | null>(null);
 
@@ -81,8 +87,10 @@ export default function StaffPage() {
     <section className="flex flex-col gap-4">
       <h1 className="text-2xl font-bold">Nhân sự</h1>
       <ErrorText>{departments.error || agents.error || (!editing ? action.error : "")}</ErrorText>
+      <FilterBar filters={filters} placeholder="Tìm phòng ban, nhân viên, chức danh" dates={false} />
+      {filters.active && shown?.length === 0 && <NoResult />}
       <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
-      {departments.data?.map((d) => (
+      {shown?.map((d) => (
         <div key={d.id} className={card}>
           <div className="flex items-center justify-between">
             <h2 className="font-semibold" style={{ color: d.color_theme }}>{d.name}</h2>
@@ -98,7 +106,7 @@ export default function StaffPage() {
             </button>
           </div>
           <ul className="my-2 divide-y divide-slate-100">
-            {agents.data?.filter((a) => a.department_id === d.id).map((a) => (
+            {membersOf(d).map((a) => (
               <li key={a.id}>
                 <button type="button" onClick={() => setEditing(a)} className="w-full py-3 text-left">
                   <span className="font-medium">{a.name}</span>

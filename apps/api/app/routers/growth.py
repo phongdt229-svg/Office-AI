@@ -275,6 +275,7 @@ def analytics(m: WorkspaceMember = Depends(viewer), db: Session = Depends(get_db
         select(
             ContentItem.id,
             ContentItem.topic,
+            ContentItem.created_at,
             func.coalesce(WorkflowRun.total_cost_usd, 0).label("cost"),
             func.coalesce(func.sum(Analytics.views), 0).label("views"),
             func.coalesce(func.sum(Analytics.likes), 0).label("likes"),

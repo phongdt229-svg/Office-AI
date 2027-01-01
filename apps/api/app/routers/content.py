@@ -3,13 +3,14 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import AwareDatetime, BaseModel, Field
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.deps import require_role
+from app.core.search import apply_filters
 from app.models import (
     Agent,
     ContentItem,
@@ -110,13 +111,17 @@ def restart(db: Session, item: ContentItem) -> None:
 
 
 @router.get("/content", response_model=list[ContentOut])
-def list_content(m: WorkspaceMember = Depends(viewer), db: Session = Depends(get_db)):
-    items = db.scalars(
-        select(ContentItem)
-        .where(ContentItem.workspace_id == m.workspace_id)
-        .order_by(ContentItem.created_at.desc())
-        .limit(50)
-    ).all()
+def list_content(
+    q: str = Query("", max_length=100),
+    since: AwareDatetime | None = None,
+    until: AwareDatetime | None = None,
+    m: WorkspaceMember = Depends(viewer),
+    db: Session = Depends(get_db),
+):
+    query = select(ContentItem).where(ContentItem.workspace_id == m.workspace_id)
+    columns = [ContentItem.topic, ContentItem.caption]
+    query = apply_filters(query, ContentItem.created_at, columns, q, since, until)
+    items = db.scalars(query.order_by(ContentItem.created_at.desc()).limit(50)).all()
     return present(db, items)
 
 

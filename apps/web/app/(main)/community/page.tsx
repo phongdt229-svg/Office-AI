@@ -3,6 +3,7 @@
 import type { FormEvent } from "react";
 import { card, ErrorText, primary, secondary } from "@/components/ui";
 import { send, useAction, useLoad } from "@/lib/hooks";
+import { FilterBar, NoResult, useFilters } from "@/components/filters";
 import { useMe } from "../layout";
 
 type Comment = { id: string; author_name: string | null; comment_text: string; intent_category: string; ai_reply_text: string | null; action_taken: string | null };
@@ -12,7 +13,8 @@ const ACTIONS = { replied: "Đã trả lời", hidden: "Đã ẩn", escalated_hu
 
 export default function CommunityPage() {
   const base = `/workspaces/${useMe().workspaces[0].id}`;
-  const comments = useLoad<Comment[]>(`${base}/comments`);
+  const filters = useFilters();
+  const comments = useLoad<Comment[]>(`${base}/comments${filters.query}`);
   const content = useLoad<{ id: string; topic: string }[]>(`${base}/content`);
   const action = useAction();
 
@@ -46,6 +48,8 @@ export default function CommunityPage() {
         <button disabled={action.busy} className={primary}>Phân tích</button>
       </form>
       <div className="flex flex-col gap-3">
+      <FilterBar filters={filters} placeholder="Tìm bình luận, người gửi, video" />
+      {filters.active && comments.data?.length === 0 && <NoResult />}
       {comments.data?.map((c) => (
         <div key={c.id} className={card}>
           <p className="text-xs font-semibold text-slate-500">{CATEGORY[c.intent_category]}</p>

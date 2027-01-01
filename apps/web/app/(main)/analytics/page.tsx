@@ -3,14 +3,17 @@
 import type { FormEvent } from "react";
 import { card, ErrorText, primary } from "@/components/ui";
 import { send, useAction, useLoad } from "@/lib/hooks";
+import { FilterBar, NoResult, useFilters } from "@/components/filters";
 import { useMe } from "../layout";
 
-type Row = { id: string; topic: string; cost: string; views: number; likes: number; comments: number; shares: number; cost_per_1000_views: string | null };
+type Row = { id: string; topic: string; cost: string; views: number; likes: number; comments: number; shares: number; cost_per_1000_views: string | null; created_at: string };
 
 export default function AnalyticsPage() {
   const base = `/workspaces/${useMe().workspaces[0].id}`;
   const rows = useLoad<Row[]>(`${base}/analytics`);
   const action = useAction();
+  const filters = useFilters();
+  const shown = rows.data?.filter((row) => filters.match(row.topic) && filters.inRange(row.created_at));
 
   async function save(id: string, event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -23,9 +26,11 @@ export default function AnalyticsPage() {
       <h1 className="text-2xl font-bold">Hiệu quả</h1>
       <p className="text-sm text-slate-500">Số liệu hiện nhập tay. Video nhiều view nhất trong 7 ngày được dùng để viết kịch bản mới.</p>
       <ErrorText>{rows.error || action.error}</ErrorText>
+      <FilterBar filters={filters} placeholder="Tìm video" />
+      {filters.active && shown?.length === 0 && <NoResult />}
       {rows.data?.length === 0 && <p className="text-slate-500">Chưa có video đã duyệt.</p>}
       <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
-      {rows.data?.map((row) => (
+      {shown?.map((row) => (
         <div key={row.id} className={card}>
           <p className="font-semibold">{row.topic}</p>
           <p className="text-sm text-slate-500">

@@ -1,20 +1,26 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 
 export function useLoad<T>(path: string, refreshMs = 0) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState("");
 
+  const latest = useRef(path);
+  latest.current = path;
+
   const reload = useCallback(
     () =>
       api<T>(path)
         .then((value) => {
+          if (latest.current !== path) return;
           setData(value);
           setError("");
         })
-        .catch((e: Error) => setError(e.message)),
+        .catch((e: Error) => {
+          if (latest.current === path) setError(e.message);
+        }),
     [path],
   );
 

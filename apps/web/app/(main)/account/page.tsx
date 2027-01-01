@@ -4,6 +4,7 @@ import { type FormEvent, useState } from "react";
 import { card, ErrorText, primary } from "@/components/ui";
 import { send, useAction, useLoad } from "@/lib/hooks";
 import { api, changePassword } from "@/lib/api";
+import { FilterBar, NoResult, useFilters } from "@/components/filters";
 import { useMe } from "../layout";
 
 type Member = { user_id: string; email: string; full_name: string; role: string };
@@ -41,6 +42,8 @@ function Password() {
 function Members({ base }: { base: string }) {
   const members = useLoad<Member[]>(`${base}/members`);
   const action = useAction();
+  const filters = useFilters();
+  const shown = members.data?.filter((m) => filters.match(m.full_name, m.email, m.role));
 
   async function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -62,7 +65,9 @@ function Members({ base }: { base: string }) {
     <div className={`${card} flex flex-col gap-2`}>
       <h2 className="font-semibold">Thành viên</h2>
       <ErrorText>{members.error || action.error}</ErrorText>
-      {members.data?.map((m) => (
+      <FilterBar filters={filters} placeholder="Tìm tên, email, vai trò" dates={false} />
+      {filters.active && shown?.length === 0 && <NoResult />}
+      {shown?.map((m) => (
         <div key={m.user_id} className="flex flex-wrap items-center gap-2 border-t border-slate-100 py-2 text-sm">
           <p className="flex-1">{m.full_name} <span className="text-slate-500">{m.email}</span></p>
           <select aria-label={`Vai trò của ${m.email}`} value={m.role} onChange={(e) => change(`${base}/members/${m.user_id}`, "PUT", { role: e.target.value })} className="rounded-lg border border-slate-300 px-2 py-1">

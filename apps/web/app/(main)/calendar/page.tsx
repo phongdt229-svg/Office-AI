@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { card, ErrorText, secondary } from "@/components/ui";
 import { send, useAction, useLoad } from "@/lib/hooks";
+import { FilterBar, useFilters } from "@/components/filters";
 import { useMe } from "../layout";
 
 type Entry = {
@@ -33,6 +34,7 @@ export default function CalendarPage() {
   const [start, end] = range(view, offset);
   const entries = useLoad<Entry[]>(`${base}/calendar?start=${start.toISOString()}&end=${end.toISOString()}`);
   const action = useAction();
+  const filters = useFilters();
 
   const days: Date[] = [];
   for (const d = new Date(start); d < end; d.setDate(d.getDate() + 1)) days.push(new Date(d));
@@ -52,11 +54,12 @@ export default function CalendarPage() {
         </button>
         <button type="button" className={secondary} onClick={() => setOffset(offset + 1)}>›</button>
       </div>
+      <FilterBar filters={filters} placeholder="Tìm bài theo chủ đề" dates={false} />
       <ErrorText>{entries.error || action.error}</ErrorText>
       <div className="grid items-stretch gap-2 lg:grid-cols-7">
       {view === "month" && Array.from({ length: (start.getDay() + 6) % 7 }, (_, i) => <div key={i} className="hidden lg:block" />)}
       {days.map((day) => {
-        const items = entries.data?.filter((e) => new Date(e.at).toDateString() === day.toDateString()) ?? [];
+        const items = entries.data?.filter((e) => new Date(e.at).toDateString() === day.toDateString() && filters.match(e.topic)) ?? [];
         return (
           <div key={day.toISOString()} className={`${card} min-h-32 min-w-0`}>
             <p className="text-sm font-semibold">{day.toLocaleDateString("vi-VN", { weekday: "long", day: "2-digit", month: "2-digit" })}</p>

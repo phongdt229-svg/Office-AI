@@ -4,14 +4,15 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.deps import require_role
+from app.core.search import apply_filters
 from app.models import (
     Agent,
     AuditLog,
@@ -70,14 +71,17 @@ class ChatIn(BaseModel):
 
 
 @router.get("/comments", response_model=list[CommentOut])
-def list_comments(m: WorkspaceMember = Depends(viewer), db: Session = Depends(get_db)):
-    return db.scalars(
-        select(CommentLog)
-        .join(ContentItem)
-        .where(ContentItem.workspace_id == m.workspace_id)
-        .order_by(CommentLog.created_at.desc())
-        .limit(100)
-    ).all()
+def list_comments(
+    q: str = Query("", max_length=100),
+    since: AwareDatetime | None = None,
+    until: AwareDatetime | None = None,
+    m: WorkspaceMember = Depends(viewer),
+    db: Session = Depends(get_db),
+):
+    query = select(CommentLog).join(ContentItem).where(ContentItem.workspace_id == m.workspace_id)
+    columns = [CommentLog.comment_text, CommentLog.author_name, ContentItem.topic]
+    query = apply_filters(query, CommentLog.created_at, columns, q, since, until)
+    return db.scalars(query.order_by(CommentLog.created_at.desc()).limit(100)).all()
 
 
 @router.post("/comments", response_model=CommentOut, status_code=201)
@@ -174,14 +178,19 @@ def playground(
 
 
 @router.get("/audit-logs")
-def audit_logs(m: WorkspaceMember = Depends(admin), db: Session = Depends(get_db)):
-    rows = db.execute(
+def audit_logs(
+    since: AwareDatetime | None = None,
+    until: AwareDatetime | None = None,
+    m: WorkspaceMember = Depends(admin),
+    db: Session = Depends(get_db),
+):
+    query = (
         select(AuditLog, User.full_name)
         .outerjoin(User, User.id == AuditLog.user_id)
         .where(AuditLog.workspace_id == m.workspace_id)
-        .order_by(AuditLog.created_at.desc())
-        .limit(200)
     )
+    query = apply_filters(query, AuditLog.created_at, [], "", since, until)
+    rows = db.execute(query.order_by(AuditLog.created_at.desc()).limit(200))
     return [
         {"action": log.action, "user": name, "target": log.target_entity, "at": log.created_at}
         for log, name in rows

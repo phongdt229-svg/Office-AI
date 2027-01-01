@@ -1,6 +1,7 @@
 """Phòng ban, agent, brand kit, sản phẩm, media."""
 
 import uuid
+from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
@@ -110,6 +111,7 @@ class ProductOut(Out):
     purchase_url: str | None
     is_active: bool
     media_assets: list[str]
+    created_at: datetime
 
 
 def owned[T](db: Session, model: type[T], item_id: uuid.UUID, workspace_id: uuid.UUID) -> T:

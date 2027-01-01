@@ -4,6 +4,7 @@ import { type FormEvent, type PointerEvent, useEffect, useRef, useState } from "
 import { card, ErrorText, primary, secondary, Sheet } from "@/components/ui";
 import { fileUrl } from "@/lib/api";
 import { send, useAction, useLoad } from "@/lib/hooks";
+import { FilterBar, NoResult, useFilters } from "@/components/filters";
 import { useMe } from "../layout";
 
 type Scene = { voiceover_text: string; visual_prompt: string };
@@ -180,7 +181,8 @@ function Card({ item, base, reload }: { item: Content; base: string; reload: () 
 
 export default function ReviewPage() {
   const base = `/workspaces/${useMe().workspaces[0].id}`;
-  const content = useLoad<Content[]>(`${base}/content`, 4000);
+  const filters = useFilters();
+  const content = useLoad<Content[]>(`${base}/content${filters.query}`, 4000);
   const products = useLoad<{ id: string; name: string }[]>(`${base}/products`);
   const costs = useLoad<{ estimate_per_video_usd: string; simulated: boolean }>(`${base}/costs`);
   const action = useAction();
@@ -213,11 +215,12 @@ export default function ReviewPage() {
           Tạo video{costs.data && ` (~$${Number(costs.data.estimate_per_video_usd).toFixed(2)})`}
         </button>
       </form>
+      <FilterBar filters={filters} placeholder="Tìm theo chủ đề, caption" />
       <ErrorText>{content.error}</ErrorText>
       <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
         {content.data?.map((item) => <Card key={item.id} item={item} base={base} reload={content.reload} />)}
       </div>
-      {content.data?.length === 0 && <p className="text-slate-500">Chưa có nội dung nào.</p>}
+      {content.data?.length === 0 && (filters.active ? <NoResult /> : <p className="text-slate-500">Chưa có nội dung nào.</p>)}
     </section>
   );
 }
