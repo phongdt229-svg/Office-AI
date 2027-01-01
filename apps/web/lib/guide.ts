@@ -140,7 +140,7 @@ export const SECTIONS: Section[] = [
     items: [
       { q: "Chuyển 2D và 3D", a: "Bấm “Xem 3D” hoặc “Xem 2D” ở góc trên. Lựa chọn được nhớ cho lần sau. Máy yếu nên dùng 2D." },
       { q: "Xem một nhân viên đang làm gì", a: "Bấm vào nhân viên. Nếu họ đang chờ duyệt hoặc tạm dừng vì ngân sách, bảng hiện ra có nút đi tới đúng trang cần xử lý." },
-      { q: "Đổi khung cảnh 3D", a: "Nút “Khung cảnh” để chọn dịp lễ, ngày đêm, thời tiết. Nút “Công ty” để xem bảng thông tin. Kéo chuột để xoay, cuộn để phóng to." },
+      { q: "Đổi khung cảnh 3D", a: "Nút “Ban đêm” hoặc “Ban ngày” để đổi nhanh. Nút “Khung cảnh” để chọn dịp lễ, thời tiết, hoặc để giờ tự chạy theo giờ thật (tối từ 18h đến 6h). Nút “Công ty” để xem bảng thông tin. Kéo chuột để xoay, cuộn để phóng to." },
       { q: "Các trạng thái của nhân viên", a: "Đang rảnh, Đang làm việc, Chờ duyệt, Tạm dừng vì ngân sách, Gặp lỗi." },
     ],
   },

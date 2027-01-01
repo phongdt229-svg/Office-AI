@@ -565,6 +565,9 @@ export default function Scene({ agents, handoffs, onSelect }: { agents: OfficeAg
           )}
         </div>
         <div className="ml-auto flex gap-2">
+          <button type="button" onClick={() => settings.setTime(night ? "day" : "night")} className={`${glass} pointer-events-auto`}>
+            {night ? "☀️ Ban ngày" : "🌙 Ban đêm"}
+          </button>
           <button type="button" onClick={() => setAbout(!about)} aria-expanded={about} className={`${glass} pointer-events-auto`}>🏢 Công ty</button>
           <button type="button" onClick={() => setPanel(!panel)} aria-expanded={panel} className={`${glass} pointer-events-auto`}>🎛️ Khung cảnh</button>
         </div>

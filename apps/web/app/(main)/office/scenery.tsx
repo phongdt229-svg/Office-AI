@@ -1,10 +1,12 @@
 "use client";
 
-// Phố xá quanh văn phòng: đường, ngã tư có đèn, xe cộ, người đi bộ, cây và nhà
+// Phố xá quanh văn phòng: đường, ngã tư có đèn, xe cộ, người đi bộ, cây và khu phố Nhật
 import { RoundedBox } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import type { Group, MeshStandardMaterial } from "three";
+import { Japan } from "./japan";
+import { layoutJapan } from "./japan-layout";
 import { type Area, Forest, Mountains } from "./nature";
 import { Pagoda } from "./pagoda";
 import { Mall, Park, Pickleball } from "./places";
@@ -80,24 +82,6 @@ function Lamp({ position, night }: { position: Vec; night: boolean }) {
           <circleGeometry args={[1, 24]} />
           <meshBasicMaterial color="#ffd36b" transparent opacity={0.14} depthWrite={false} />
         </mesh>
-      )}
-    </group>
-  );
-}
-
-function Building({ position, size, color, night }: { position: Vec; size: Vec; color: string; night: boolean }) {
-  const [w, h, d] = size;
-  return (
-    <group position={position}>
-      <Box args={size} position={[0, h / 2, 0]} color={color} radius={0.15} />
-      <Box args={[w * 0.6, 0.15, d * 0.6]} position={[0, h + 0.07, 0]} color="#cbd5e1" />
-      {Array.from({ length: Math.floor(h / 0.8) }, (_, floor) =>
-        [-1, 1].map((side) => (
-          <group key={`${floor}${side}`}>
-            <Box args={[w * 0.28, 0.38, 0.06]} position={[side * w * 0.22, 0.55 + floor * 0.75, d / 2]} color="#bfe3ff" glow={night && (floor + side) % 2 === 0 ? "#ffd98a" : undefined} />
-            <Box args={[0.06, 0.38, d * 0.28]} position={[w / 2, 0.55 + floor * 0.75, side * d * 0.22]} color="#bfe3ff" glow={night && floor % 2 === 0 ? "#ffd98a" : undefined} />
-          </group>
-        )),
       )}
     </group>
   );
@@ -255,13 +239,8 @@ export function Scenery({ width, depth, night, dry }: { width: number; depth: nu
   const dashes = Array.from({ length: 40 }, (_, i) => -REACH + i * 1.7);
   const clearOf = (v: number, road: number) => Math.abs(v - road) > STOP + 0.4;
 
-  const buildings = [
-    { x: -hw - 6, z: -hd + 2, size: [3, 3.4, 3] as Vec, color: "#fca5a5" },
-    { x: -hw - 6.5, z: hd - 3, size: [2.6, 2.4, 3.4] as Vec, color: "#fde68a" },
-    { x: -hw + 2, z: -hd - 6, size: [3.4, 4, 2.6] as Vec, color: "#a5b4fc" },
-    { x: -4, z: -hd - 6.5, size: [3, 2.6, 2.8] as Vec, color: "#99f6e4" },
-    { x: hw - 1.5, z: -hd - 6, size: [2.8, 3.6, 2.6] as Vec, color: "#f5d0fe" },
-  ];
+  const town = useMemo(() => layoutJapan(hd, roadX, roadZ), [hd, roadX, roadZ]);
+  const offStreet = (x: number, z: number) => !town.streets.some(([x1, x2, z1, z2]) => x > x1 - 0.7 && x < x2 + 0.7 && z > z1 - 0.7 && z < z2 + 0.7);
   // Chỗ đã có công trình thì không trồng rừng
   const clear: Area[] = [
     [-hw - 3.5, hw + 2, -hd - 3.5, hd + 2], // văn phòng và hàng cây sát tường
@@ -271,8 +250,7 @@ export function Scenery({ width, depth, night, dry }: { width: number; depth: nu
     [4, 17, roadZ, roadZ + 11.5], // sân pickleball
     [roadX, roadX + 13, -3, 10], // trung tâm thương mại
     [-hw - 16.5, -hw - 2.5, -8, 8], // công viên
-    [-6, 5.5, -30.5, -20.5], // chùa
-    ...buildings.map(({ x, z }): Area => [x - 2.8, x + 2.8, z - 2.8, z + 2.8]),
+    ...town.clear,
   ];
 
   return (
@@ -306,10 +284,10 @@ export function Scenery({ width, depth, night, dry }: { width: number; depth: nu
         <Tree key={`left${i}`} position={[-hw - 1.9 - (i % 2) * 0.6, GROUND, -hd + 1 + i * 2.4]} pine={i % 2 === 0} scale={1.25} />
       ))}
       {dashes.filter((x, i) => i % 2 === 0 && clearOf(x, roadX)).map((x, i) => (
-        <Tree key={`front${x}`} position={[x, GROUND, roadZ + 2.4 + (i % 3) * 0.6]} pine={i % 4 === 1} scale={0.9 + (i % 3) * 0.15} />
+        offStreet(x, roadZ + 2.4 + (i % 3) * 0.6) && <Tree key={`front${x}`} position={[x, GROUND, roadZ + 2.4 + (i % 3) * 0.6]} pine={i % 4 === 1} scale={0.9 + (i % 3) * 0.15} />
       ))}
       {dashes.filter((z, i) => i % 2 === 1 && clearOf(z, roadZ)).map((z, i) => (
-        <Tree key={`right${z}`} position={[roadX + 2.4 + (i % 3) * 0.6, GROUND, z]} pine={i % 3 === 1} scale={0.9 + (i % 2) * 0.2} />
+        offStreet(roadX + 2.4 + (i % 3) * 0.6, z) && <Tree key={`right${z}`} position={[roadX + 2.4 + (i % 3) * 0.6, GROUND, z]} pine={i % 3 === 1} scale={0.9 + (i % 2) * 0.2} />
       ))}
 
       {[-0.75, -0.25, 0.25, 0.75].map((k) => (
@@ -319,9 +297,7 @@ export function Scenery({ width, depth, night, dry }: { width: number; depth: nu
         <Lamp key={`lz${k}`} position={[hw + 1.5, GROUND, k * depth]} night={night} />
       ))}
 
-      {buildings.map((b) => (
-        <Building key={`${b.x}${b.z}`} position={[b.x, GROUND, b.z]} size={b.size} color={b.color} night={night} />
-      ))}
+      <Japan houses={town.houses} blossoms={town.blossoms} streets={town.streets} ground={GROUND} night={night} roadX={roadX} roadZ={roadZ} />
 
       <Walker from={-hw} to={hw} z={hd + 0.75} speed={0.9} color="#6366f1" />
       <Walker from={-hw - 2} to={hw - 2} z={hd + 1.05} speed={0.65} color="#f97316" />
@@ -335,7 +311,7 @@ export function Scenery({ width, depth, night, dry }: { width: number; depth: nu
       {[[-5, -5.4], [-2.6, -5], [2.6, -5.4], [5, -4.6], [-5, -2.2], [5, -2], [-5, 2], [5, 2.4], [-5, 5.4], [-2.4, 5.2], [2.4, 5.4], [5, 5]].map(([x, z], i) => (
         <Tree key={`park${i}`} position={[-hw - 9.5 + x, GROUND, z]} pine={i % 3 === 0} scale={1.1 + (i % 3) * 0.2} />
       ))}
-      <Pagoda position={[-0.5, GROUND, -25]} night={night} />
+      <Pagoda position={[-0.5, GROUND, town.pagodaZ]} night={night} />
       <Walker from={roadX + 4.8} to={roadX + 10.5} z={7.2} speed={0.8} color="#ec4899" />
       <Walker from={roadX + 5} to={roadX + 11} z={7.7} speed={0.55} color="#0ea5e9" />
 
