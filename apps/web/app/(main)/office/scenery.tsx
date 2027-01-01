@@ -6,6 +6,7 @@ import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import type { Group, MeshStandardMaterial } from "three";
 import { type Area, Forest, Mountains } from "./nature";
+import { Pagoda } from "./pagoda";
 import { Mall, Park, Pickleball } from "./places";
 import { Playground } from "./playground";
 
@@ -258,7 +259,7 @@ export function Scenery({ width, depth, night, dry }: { width: number; depth: nu
     { x: -hw - 6, z: -hd + 2, size: [3, 3.4, 3] as Vec, color: "#fca5a5" },
     { x: -hw - 6.5, z: hd - 3, size: [2.6, 2.4, 3.4] as Vec, color: "#fde68a" },
     { x: -hw + 2, z: -hd - 6, size: [3.4, 4, 2.6] as Vec, color: "#a5b4fc" },
-    { x: 1, z: -hd - 6.5, size: [3, 2.6, 2.8] as Vec, color: "#99f6e4" },
+    { x: -4, z: -hd - 6.5, size: [3, 2.6, 2.8] as Vec, color: "#99f6e4" },
     { x: hw - 1.5, z: -hd - 6, size: [2.8, 3.6, 2.6] as Vec, color: "#f5d0fe" },
   ];
   // Chỗ đã có công trình thì không trồng rừng
@@ -270,6 +271,7 @@ export function Scenery({ width, depth, night, dry }: { width: number; depth: nu
     [4, 17, roadZ, roadZ + 11.5], // sân pickleball
     [roadX, roadX + 13, -3, 10], // trung tâm thương mại
     [-hw - 16.5, -hw - 2.5, -8, 8], // công viên
+    [-6, 5.5, -30.5, -20.5], // chùa
     ...buildings.map(({ x, z }): Area => [x - 2.8, x + 2.8, z - 2.8, z + 2.8]),
   ];
 
@@ -333,6 +335,7 @@ export function Scenery({ width, depth, night, dry }: { width: number; depth: nu
       {[[-5, -5.4], [-2.6, -5], [2.6, -5.4], [5, -4.6], [-5, -2.2], [5, -2], [-5, 2], [5, 2.4], [-5, 5.4], [-2.4, 5.2], [2.4, 5.4], [5, 5]].map(([x, z], i) => (
         <Tree key={`park${i}`} position={[-hw - 9.5 + x, GROUND, z]} pine={i % 3 === 0} scale={1.1 + (i % 3) * 0.2} />
       ))}
+      <Pagoda position={[-0.5, GROUND, -25]} night={night} />
       <Walker from={roadX + 4.8} to={roadX + 10.5} z={7.2} speed={0.8} color="#ec4899" />
       <Walker from={roadX + 5} to={roadX + 11} z={7.7} speed={0.55} color="#0ea5e9" />
 
