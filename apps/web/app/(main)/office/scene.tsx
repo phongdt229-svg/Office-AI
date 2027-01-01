@@ -1,12 +1,18 @@
 "use client";
 
 // Văn phòng kiểu "mô hình đất sét": nhìn isometric, khối bo tròn, mỗi phòng ban một khu
-import { ContactShadows, OrbitControls, RoundedBox } from "@react-three/drei";
+import { OrbitControls, RoundedBox } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
 import { CanvasTexture, Color, DoubleSide, type Group, type Mesh, type OrthographicCamera, SRGBColorSpace, Vector3 } from "three";
+import { useLoad } from "@/lib/hooks";
+import { useMe } from "../layout";
 import type { OfficeAgent } from "./page";
+import { Effects } from "./effects";
+import { Scenery } from "./scenery";
+import { type Company, InfoBoard, LogoSign, NameBoard } from "./signs";
 import type { Handoff } from "./use-office";
+import { CITIES, EVENTS, useWorld, WEATHER } from "./world";
 
 type Position = [number, number, number];
 type Zone = { id: string; name: string; color: string; center: Position; agents: OfficeAgent[] };
@@ -16,7 +22,7 @@ const RING: Record<string, string> = { working: "#22c55e", waiting_approval: "#f
 const SKIN = ["#ffd7b5", "#f2c19c", "#e0a87e"];
 const HAIR = ["#3b2a20", "#1f2430", "#8a4b2a", "#5b3a6e"];
 const THEMES = {
-  day: { bg: "#e9edff", slab: "#f6f1ea", wall: "#dfe4fb", window: "#a9dcff", wood: "#f3cfa4", ink: "#1e293b", sign: "#ffffff", sky: 1.7, sun: 1.3 },
+  day: { bg: "#cfe9ff", slab: "#f6f1ea", wall: "#dfe4fb", window: "#a9dcff", wood: "#f3cfa4", ink: "#1e293b", sign: "#ffffff", sky: 1.7, sun: 1.3 },
   night: { bg: "#111531", slab: "#343a63", wall: "#2a2f55", window: "#ffd98a", wood: "#a87f64", ink: "#f8fafc", sign: "#1f2447", sky: 0.9, sun: 0.7 },
 };
 type Theme = (typeof THEMES)["day"];
@@ -436,9 +442,9 @@ function Rig({ focus, width, depth }: { focus: Zone | undefined; width: number; 
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
   const { size } = useThree();
   const moving = useRef(true);
-  const span = focus ? 8 : width + depth;
+  const span = focus ? 8 : width + depth + 11;
   const zoom = Math.min(size.width / (span * 0.74), size.height / (span * 0.45 + 2.5));
-  const target = useMemo(() => new Vector3(focus?.center[0] ?? 0, 0.4, focus?.center[2] ?? 0), [focus?.center[0], focus?.center[2]]);
+  const target = useMemo(() => new Vector3(focus?.center[0] ?? 0.5, 0.4, focus?.center[2] ?? 4), [focus?.center[0], focus?.center[2]]);
 
   useEffect(() => { moving.current = true; }, [target, zoom]);
   useFrame(({ camera }, delta) => {
@@ -470,14 +476,11 @@ function Rig({ focus, width, depth }: { focus: Zone | undefined; width: number; 
 }
 
 export default function Scene({ agents, handoffs, onSelect }: { agents: OfficeAgent[]; handoffs: Handoff[]; onSelect: (a: OfficeAgent) => void }) {
-  const [night, setNight] = useState(false);
+  const { night, event, weather, temp, city, year, settings } = useWorld();
+  const [panel, setPanel] = useState(false);
+  // Trời xấu thì tối và xám hơn
+  const dim = weather === "storm" ? 0.55 : weather === "rain" ? 0.7 : weather === "cloudy" || weather === "fog" || weather === "snow" ? 0.85 : 1;
   const [focusId, setFocus] = useState<string | null>(null);
-  useEffect(() => setNight(localStorage.getItem("office-night") === "1"), []);
-  function toggleNight() {
-    localStorage.setItem("office-night", night ? "0" : "1");
-    setNight(!night);
-  }
-
   const theme = night ? THEMES.night : THEMES.day;
   const { zones, desks, width, depth, zoneW, zoneD, loungeZ, aisles } = layout(agents);
   const spots = useMemo(() => loungeSpots(width, loungeZ), [width, loungeZ]);
@@ -487,19 +490,35 @@ export default function Scene({ agents, handoffs, onSelect }: { agents: OfficeAg
   const count = (...status: string[]) => agents.filter((a) => status.includes(a.status)).length;
   const glass = `rounded-full border px-3 py-1.5 text-sm font-medium shadow-sm backdrop-blur-md ${night ? "border-white/15 bg-white/10 text-white" : "border-white/80 bg-white/60 text-slate-800"}`;
 
+  const workspace = useMe().workspaces[0];
+  const brand = useLoad<{ brand_name: string; tone_of_voice: string | null } | null>(`/workspaces/${workspace.id}/brand-kit`).data;
+  const [about, setAbout] = useState(false);
+  const managers = agents.filter((a) => a.pipeline_role === "manager").map((a) => a.name);
+  const company: Company = {
+    name: brand?.brand_name ?? workspace.name,
+    tone: brand?.tone_of_voice ?? null,
+    rows: [
+      ["Không gian", workspace.name],
+      ["Phòng ban", `${zones.length}`],
+      ["Nhân viên AI", `${agents.length}`],
+      ["Quản lý", managers.join(", ") || "Chưa có"],
+      ["Hôm nay", new Date().toLocaleDateString("vi-VN")],
+    ],
+  };
+
   return (
-    <div className="relative h-[65dvh] lg:h-[calc(100dvh-10rem)] overflow-hidden rounded-3xl" style={{ background: theme.bg }}>
+    <div className="relative h-[65dvh] lg:h-[calc(100dvh-10rem)] overflow-hidden rounded-3xl" style={{ background: mix(theme.bg, "#64748b", (1 - dim) * 0.9) }}>
       <Canvas orthographic flat shadows="percentage" camera={{ position: ISO.toArray(), zoom: 40, near: 0.1, far: 200 }} dpr={[1, 2]}>
-        <hemisphereLight args={["#ffffff", "#b9a9d6", theme.sky]} />
+        <hemisphereLight args={["#ffffff", "#b9a9d6", theme.sky * (0.4 + 0.6 * dim)]} />
         <directionalLight
           position={[4, 12, 8]}
-          intensity={theme.sun}
+          intensity={theme.sun * dim}
           castShadow
-          shadow-mapSize={[2048, 2048]}
-          shadow-camera-left={-14}
-          shadow-camera-right={14}
-          shadow-camera-top={14}
-          shadow-camera-bottom={-14}
+          shadow-mapSize={[3072, 3072]}
+          shadow-camera-left={-24}
+          shadow-camera-right={24}
+          shadow-camera-top={24}
+          shadow-camera-bottom={-24}
           shadow-normalBias={0.03}
         />
         {/* Sàn nổi như một mô hình thu nhỏ, hai tường phía xa */}
@@ -509,6 +528,9 @@ export default function Scene({ agents, handoffs, onSelect }: { agents: OfficeAg
         {Array.from({ length: Math.floor(width / 3) }, (_, i) => (
           <Clay key={i} args={[1.6, 1, 0.08]} color={theme.window} glow={night ? theme.window : undefined} position={[-width / 2 + 2 + i * 3, 1.25, -depth / 2 + 0.27]} />
         ))}
+        <NameBoard position={[0, -0.5, depth / 2 + 1.6]} name={company.name} />
+        <LogoSign position={[-width / 2 + 0.3, 1.5, -2.2]} />
+        <InfoBoard position={[-width / 2 + 0.3, 1.5, 2.2]} company={company} onClick={() => setAbout(true)} />
         <Plant position={[-width / 2 + 0.55, 0, -depth / 2 + 0.55]} />
         <Plant position={[width / 2 - 0.45, 0, -depth / 2 + 0.55]} />
         <Plant position={[-width / 2 + 0.55, 0, depth / 2 - 0.45]} />
@@ -525,13 +547,57 @@ export default function Scene({ agents, handoffs, onSelect }: { agents: OfficeAg
           const to = desks.get(h.to);
           return from && to ? <Packet key={h.id} from={from} to={to} /> : null;
         })}
-        <ContactShadows position={[0, -0.9, 0]} scale={Math.max(width, depth) * 1.6} opacity={0.3} blur={2.5} far={2} frames={1} />
+        <Scenery width={width} depth={depth} night={night} dry={weather !== "rain" && weather !== "storm"} />
+        <Effects event={event} weather={weather} width={width} depth={depth} year={year} />
         <Rig focus={focus} width={width} depth={depth} />
       </Canvas>
 
       <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-wrap items-start justify-between gap-2">
-        <p className={glass}>🟢 {count("working")} đang làm · 🟡 {count("waiting_approval")} chờ duyệt · 🔴 {count("error", "budget_paused")} cần xem</p>
-        <button type="button" onClick={toggleNight} className={`${glass} pointer-events-auto`}>{night ? "☀️ Ban ngày" : "🌙 Ban đêm"}</button>
+        <div className="flex flex-wrap gap-2">
+          <p className={glass}>🟢 {count("working")} đang làm · 🟡 {count("waiting_approval")} chờ duyệt · 🔴 {count("error", "budget_paused")} cần xem</p>
+          {(event || weather) && (
+            <p className={glass}>
+              {event && `${EVENTS[event].emoji} ${EVENTS[event].label}`}
+              {event && weather && " · "}
+              {weather && `${WEATHER[weather][0]} ${WEATHER[weather][1]}${temp === null ? "" : ` ${temp}°C`}${city ? ` ở ${city}` : ""}`}
+            </p>
+          )}
+        </div>
+        <div className="ml-auto flex gap-2">
+          <button type="button" onClick={() => setAbout(!about)} aria-expanded={about} className={`${glass} pointer-events-auto`}>🏢 Công ty</button>
+          <button type="button" onClick={() => setPanel(!panel)} aria-expanded={panel} className={`${glass} pointer-events-auto`}>🎛️ Khung cảnh</button>
+        </div>
+        {about && (
+          <div className={`pointer-events-auto ml-auto w-80 basis-full !rounded-2xl sm:basis-auto ${glass}`}>
+            <p className="text-base font-bold">{company.name}</p>
+            <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+              {company.rows.map(([label, value]) => (
+                <div key={label} className="contents">
+                  <dt className="opacity-70">{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+            {company.tone && <p className="mt-2 line-clamp-4 text-xs opacity-70">Giọng thương hiệu: {company.tone}</p>}
+          </div>
+        )}
+        {panel && (
+          <div className={`pointer-events-auto ml-auto flex w-80 basis-full flex-col gap-2 !rounded-2xl sm:basis-auto ${glass}`}>
+            {[
+              { label: "Giờ", value: settings.time, set: settings.setTime, options: [["auto", "Theo giờ thật"], ["day", "Ban ngày"], ["night", "Ban đêm"]] },
+              { label: "Sự kiện", value: settings.season, set: settings.setSeason, options: [["auto", "Theo lịch"], ["none", "Không trang trí"], ...Object.entries(EVENTS).map(([id, e]) => [id, `${e.label} (${e.when})`])] },
+              { label: "Thời tiết", value: settings.place, set: settings.setPlace, options: [["off", "Tắt"], ...Object.entries(CITIES).map(([id, c]) => [id, c[0]]), ["try-rain", "Xem thử: mưa"], ["try-storm", "Xem thử: giông"], ["try-fog", "Xem thử: sương mù"]] },
+            ].map((field) => (
+              <label key={field.label} className="flex items-center justify-between gap-2">
+                {field.label}
+                <select value={field.value} onChange={(e) => field.set(e.target.value)} className="w-56 rounded-lg border border-slate-200 bg-white px-2 py-1 text-slate-800">
+                  {field.options.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
+                </select>
+              </label>
+            ))}
+            {settings.place in CITIES && <p className="text-xs opacity-70">Dữ liệu thời tiết: Open-Meteo.com</p>}
+          </div>
+        )}
       </div>
       <div className="absolute inset-x-3 bottom-3 flex gap-2 overflow-x-auto">
         <button type="button" onClick={() => setFocus(null)} aria-pressed={!focus} className={`${glass} shrink-0 ${focus ? "" : "ring-2 ring-indigo-400"}`}>Toàn cảnh</button>
