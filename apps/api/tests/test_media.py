@@ -30,11 +30,11 @@ def test_real_footage_logo_and_music(tmp_path):
 def test_brand_uploads_check_type(client):
     headers, base, _ = setup(client)
     url = f"{base}/brand-kit/logo"
-    png = {"file": ("a.png", b"png", "image/png")}
+    png = {"file": ("a.png", b"\x89PNG\r\n\x1a\n", "image/png")}
     assert client.post(url, files=png, headers=headers).status_code == 409
     client.put(f"{base}/brand-kit", json={"brand_name": "S"}, headers=headers)
     assert client.post(url, files=png, headers=headers).json()["logo_url"]
-    mp3 = {"file": ("a.mp3", b"x", "audio/mpeg")}
+    mp3 = {"file": ("a.mp3", b"ID3", "audio/mpeg")}
     assert client.post(url, files=mp3, headers=headers).status_code == 415
     assert client.post(f"{base}/brand-kit/music", files=mp3, headers=headers).status_code == 200
     bad = {"brand_name": "S", "color_palette": ["red"]}

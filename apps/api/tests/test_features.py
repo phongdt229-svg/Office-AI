@@ -80,9 +80,12 @@ def test_brand_kit_product_and_upload(client):
         url, files={"file": ("a.exe", b"x", "application/x-msdownload")}, headers=headers
     )
     assert bad.status_code == 415
-    ok = client.post(url, files={"file": ("a.png", b"png", "image/png")}, headers=headers)
+    fake = {"file": ("a.png", b"#EXTM3U", "image/png")}
+    assert client.post(url, files=fake, headers=headers).status_code == 415
+    image = b"\x89PNG\r\n\x1a\n"
+    ok = client.post(url, files={"file": ("a.png", image, "image/png")}, headers=headers)
     key = ok.json()["media_assets"][0]
-    assert client.get(f"{base}/files/{key.split('/', 1)[1]}", headers=headers).content == b"png"
+    assert client.get(f"{base}/files/{key.split('/', 1)[1]}", headers=headers).content == image
     assert client.get(f"{base}/files/%2e%2e/%2e%2e/.env", headers=headers).status_code == 404
 
 

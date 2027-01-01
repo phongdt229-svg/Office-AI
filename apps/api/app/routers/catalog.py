@@ -26,6 +26,22 @@ MEDIA_TYPES = {
 }
 
 
+def matches_content(suffix: str, data: bytes) -> bool:
+    """File đi thẳng vào FFmpeg nên phần đầu phải đúng định dạng đã khai."""
+    match suffix:
+        case ".jpg":
+            return data.startswith(b"\xff\xd8\xff")
+        case ".png":
+            return data.startswith(b"\x89PNG\r\n\x1a\n")
+        case ".webp":
+            return data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+        case ".mp4":
+            return data[4:8] == b"ftyp"
+        case ".mp3":  # thẻ ID3 hoặc khung MPEG
+            return data.startswith(b"ID3") or (data[:1] == b"\xff" and data[1:2] >= b"\xe0")
+    return False
+
+
 class Out(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -243,6 +259,8 @@ def read_upload(file: UploadFile, allowed: dict[str, str]) -> tuple[str, bytes]:
     data = file.file.read(MAX_UPLOAD + 1)
     if len(data) > MAX_UPLOAD:
         raise HTTPException(413, "File lớn hơn 50MB")
+    if not matches_content(suffix, data):
+        raise HTTPException(415, "Nội dung file không đúng định dạng")
     return suffix, data
 
 

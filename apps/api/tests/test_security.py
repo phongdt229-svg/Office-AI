@@ -1,5 +1,10 @@
 """Đổi mật khẩu, giới hạn đăng nhập, thành viên, từ khoá cấm."""
 
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.models import NotificationChannel
 from tests.test_auth import register
 from tests.test_features import isolated, needs_ffmpeg, setup  # noqa: F401
 
@@ -80,3 +85,38 @@ def test_banned_words_are_checked_when_editing_and_rendering(client):
     assert client.put(url, json=good, headers=headers).status_code == 202
     after = client.get(f"{base}/content", headers=headers).json()[0]
     assert after["status"] == "failed" and "từ cấm" in after["error"]
+
+
+def test_registration_can_be_closed(client, monkeypatch):
+    monkeypatch.setattr(settings, "allow_registration", False)
+    body = {
+        "email": "la@example.com",
+        "password": "mat-khau-dai",
+        "full_name": "Lạ",
+        "workspace_name": "X",
+    }
+    assert client.post("/api/auth/register", json=body).status_code == 403
+
+
+def test_removed_member_stops_receiving_notifications(client, engine):
+    headers, base, workspace_id = setup(client)
+    member = {
+        "email": "nv@example.com",
+        "role": "editor",
+        "full_name": "NV",
+        "password": "mat-khau-tam",
+    }
+    assert client.post(f"{base}/members", json=member, headers=headers).status_code == 201
+    members = client.get(f"{base}/members", headers=headers).json()
+    user_id = next(m["user_id"] for m in members if m["email"] == member["email"])
+    with Session(engine) as db:
+        db.add(
+            NotificationChannel(
+                workspace_id=workspace_id, user_id=user_id, channel="telegram", address="123"
+            )
+        )
+        db.commit()
+
+    assert client.delete(f"{base}/members/{user_id}", headers=headers).status_code == 204
+    with Session(engine) as db:
+        assert db.scalars(select(NotificationChannel)).all() == []

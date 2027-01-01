@@ -32,6 +32,7 @@ Chưa làm:
 - [x] Test E2E trong CI (đã chạy xanh trên GitHub, commit `4c3ee1d`)
 - [x] Văn phòng 3D theo phòng ban, vai Quản lý điều phối, trang tổng quan chi tiết
 - [x] Tải thử trên máy dev (`apps/api/scripts/load_test.py`): 100 người cùng lúc, 0 lỗi, p95 khoảng 1,1 giây (một tiến trình API, chỉ request đọc)
+- [x] Rà soát bảo mật mức ứng dụng (01/01/2027). Khi deploy còn phải: đặt `ALLOW_REGISTRATION=false`, `COOKIE_SECURE=true`, đổi mật khẩu PostgreSQL, giới hạn request theo IP và cỡ body ở reverse proxy, tắt `/api/docs` nếu không cần
 - [ ] Deploy staging, tải thử lại trên server đó
 - [ ] Hồ sơ app TikTok và Meta (bạn nộp)
 

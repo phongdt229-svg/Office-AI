@@ -71,6 +71,8 @@ def issue_tokens(db: Session, response: Response, user_id: uuid.UUID) -> TokenOu
 
 @router.post("/register", response_model=TokenOut, status_code=201)
 def register(data: RegisterIn, response: Response, db: Session = Depends(get_db)):
+    if not settings.allow_registration:
+        raise HTTPException(403, "Đăng ký đang đóng, hãy nhờ quản trị viên thêm tài khoản")
     user = User(
         email=data.email.lower(),
         password_hash=password_hasher.hash(data.password),

@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     access_token_minutes: int = 15
     refresh_token_days: int = 30
     cookie_secure: bool = False
+    # false: không cho tự đăng ký, quản trị viên thêm người ở tab Tài khoản
+    allow_registration: bool = True
     # Để trống: dùng bộ giả lập, không gọi Gemini
     gemini_api_key: str = ""
     # true: luôn dùng bộ giả lập, kể cả khi đã có key

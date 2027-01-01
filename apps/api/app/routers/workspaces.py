@@ -1,13 +1,13 @@
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.deps import require_role
 from app.core.security import password_hasher
-from app.models import User, WorkspaceMember
+from app.models import NotificationChannel, User, WorkspaceMember
 from app.schemas import MemberIn, MemberOut, RoleIn
 from app.services import audit
 
@@ -112,5 +112,11 @@ def remove_member(
     guard_owner(actor, member.role)
     ensure_other_owner(db, member)
     audit.record(db, actor, "remove_member", user_id)
+    db.execute(
+        delete(NotificationChannel).where(
+            NotificationChannel.workspace_id == actor.workspace_id,
+            NotificationChannel.user_id == user_id,
+        )
+    )
     db.delete(member)
     db.commit()
