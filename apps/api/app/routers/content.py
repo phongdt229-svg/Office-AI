@@ -182,6 +182,13 @@ def decision(
     m: WorkspaceMember = Depends(editor),
     db: Session = Depends(get_db),
 ):
-    owned(db, ContentItem, content_id, m.workspace_id)
+    item = owned(db, ContentItem, content_id, m.workspace_id)
     if not review.decide(db, m, content_id, data.approve):
-        raise HTTPException(409, "Nội dung không ở trạng thái chờ duyệt")
+        db.refresh(item)
+        if item.approval_status != "pending":
+            reason = "Bài này đã được duyệt hoặc từ chối"
+        elif data.approve and not item.video_url:
+            reason = "Bài này chưa có video nên không duyệt được, hãy tạo lại video"
+        else:
+            reason = "Video đang được dựng, chờ xong rồi duyệt"
+        raise HTTPException(409, reason)

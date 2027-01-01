@@ -134,7 +134,7 @@ function Detail({ item, base, reload, onDecide }: { item: Content; base: string;
   const pending = item.status === "waiting_approval";
 
   async function decide(approve: boolean) {
-    if (!pending || action.busy) return;
+    if (!pending || action.busy || (approve && !item.video)) return;
     onDecide();
     await action.run(() => send(`${base}/content/${item.id}/decision`, "POST", { approve }));
     reload();
@@ -174,11 +174,24 @@ function Detail({ item, base, reload, onDecide }: { item: Content; base: string;
         </details>
       )}
       <ErrorText>{action.error}</ErrorText>
+      {pending && !item.video && (
+        <div className="flex flex-col gap-2 rounded-xl bg-amber-100 p-3 text-sm text-amber-900">
+          <p>Bài này chưa có video nên chưa duyệt được. Tạo lại video, hoặc từ chối để bỏ bài.</p>
+          <button
+            type="button"
+            disabled={action.busy}
+            className={secondary}
+            onClick={() => action.run(() => send(`${base}/content/${item.id}/retry`, "POST")).then(reload)}
+          >
+            Tạo lại video
+          </button>
+        </div>
+      )}
       {item.approval_status === "approved" && <Publish base={base} path={`${base}/content/${item.id}/publish`} />}
       {pending && (
         <div className="grid grid-cols-2 gap-2">
           <button type="button" disabled={action.busy} className={secondary} onClick={() => decide(false)}>❌ Từ chối</button>
-          <button type="button" disabled={action.busy} className={primary} onClick={() => decide(true)}>✅ Duyệt</button>
+          <button type="button" disabled={action.busy || !item.video} className={primary} onClick={() => decide(true)}>✅ Duyệt</button>
         </div>
       )}
       {["failed", "paused_budget", "running"].includes(item.status) && (

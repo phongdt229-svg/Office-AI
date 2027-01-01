@@ -29,15 +29,19 @@ def release_agents(db: Session, run_id: uuid.UUID | None) -> None:
 
 
 def decide(db: Session, member: WorkspaceMember, content_id: uuid.UUID, approve: bool) -> bool:
-    """False nếu nội dung không còn ở trạng thái chờ duyệt."""
+    """False nếu không duyệt được. Không có video thì chỉ được từ chối."""
+    conditions = [
+        ContentItem.id == content_id,
+        ContentItem.workspace_id == member.workspace_id,
+        ContentItem.approval_status == "pending",
+        # Đang dựng lại thì chưa quyết được, kẻo pipeline ghi đè
+        ContentItem.run_id.not_in(select(WorkflowRun.id).where(WorkflowRun.status == "running")),
+    ]
+    if approve:
+        conditions.append(ContentItem.video_url.is_not(None))
     row = db.execute(
         update(ContentItem)
-        .where(
-            ContentItem.id == content_id,
-            ContentItem.workspace_id == member.workspace_id,
-            ContentItem.approval_status == "pending",
-            ContentItem.video_url.is_not(None),
-        )
+        .where(*conditions)
         .values(approval_status="approved" if approve else "rejected")
         .returning(ContentItem.run_id)
     ).first()

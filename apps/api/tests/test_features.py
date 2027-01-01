@@ -6,7 +6,7 @@ import uuid
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import sessionmaker
 
 from app.core import db as database
@@ -208,3 +208,26 @@ def test_notifications_are_listed_and_marked_read(client, engine):
     assert client.post(f"{base}/notifications/read", headers=headers).status_code == 204
     data = client.get(f"{base}/notifications", headers=headers).json()
     assert data["unread"] == 0 and data["items"][0]["unread"] is False
+
+
+@needs_ffmpeg
+def test_item_without_video_can_be_rejected_or_remade_but_not_approved(client, engine):
+    headers, base, _ = setup(client)
+    for topic in ("Bài mất video thứ nhất", "Đồng hồ dây da nâu"):
+        client.post(f"{base}/content", json={"topic": topic}, headers=headers)
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE content_items SET video_url = NULL"))
+    first, second = (i["id"] for i in client.get(f"{base}/content", headers=headers).json())
+
+    url = f"{base}/content/{first}"
+    res = client.post(f"{url}/decision", json={"approve": True}, headers=headers)
+    assert res.status_code == 409 and "chưa có video" in res.json()["detail"]
+    assert client.post(f"{url}/retry", headers=headers).status_code == 202
+    assert (
+        client.post(f"{url}/decision", json={"approve": True}, headers=headers).status_code == 204
+    )
+    again = client.post(f"{url}/decision", json={"approve": True}, headers=headers)
+    assert "đã được duyệt hoặc từ chối" in again.json()["detail"]
+
+    url = f"{base}/content/{second}/decision"
+    assert client.post(url, json={"approve": False}, headers=headers).status_code == 204

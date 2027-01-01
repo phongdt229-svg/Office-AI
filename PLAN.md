@@ -30,6 +30,9 @@ Giao diện:
 
 Văn phòng 3D:
 - [x] Đường phố, xe cộ, người đi bộ, cây, nhà
+- [x] Sửa lỗi: bài chờ duyệt không có video báo “không ở trạng thái chờ duyệt”; giờ khoá nút Duyệt, có nút “Tạo lại video”, vẫn từ chối được
+- [x] Khu phố Nhật ba phía: nhà mái ngói, hoa anh đào, đèn đá, cổng torii; đường nhánh vào từng khu và lối đá tới cửa; không nhà nào đè lên đường (`tests/japan.test.ts`)
+- [x] Nút đổi nhanh ban ngày / ban đêm
 - [x] Khu vui chơi trẻ em, sân pickleball, trung tâm thương mại, công viên, rừng thông, núi, chùa có tháp
 - [x] Ngày/đêm theo giờ; trang trí theo 17 dịp lễ dương lịch và âm lịch; thời tiết thật từ Open-Meteo (mặc định tắt)
 - [x] Logo, bảng thông tin, biển tên công ty; gom danh sách phòng ban vào một nút
@@ -62,16 +65,16 @@ Giới hạn còn lại:
 
 | Phần | Kết quả |
 |---|---|
-| API (`pytest`, PostgreSQL thật) | 81/81 qua, độ phủ 91% |
-| Web (`npm test`) | 6/6 qua |
-| E2E (Playwright, Chrome) | 4/4 qua, gồm màn hình điện thoại và kiểm tra CSP |
+| API (`pytest`, PostgreSQL thật) | 82/82 qua, độ phủ 92% |
+| Web (`npm test`) | 8/8 qua |
+| E2E (Playwright, Chrome) | 5/5 qua, gồm màn hình điện thoại, hướng dẫn người mới và kiểm tra CSP |
 | `ruff check`, `typecheck` | sạch |
 
-File test API: `test_unit` (22), `test_hardening` (15), `test_auth` (14), `test_features` (9), `test_growth` (5), `test_security` (5), `test_media` (4), `test_office` (3), `test_ai_mode` (2), `test_search` (1), `test_maintenance` (1).
+File test API: `test_unit` (22), `test_hardening` (15), `test_auth` (14), `test_features` (10), `test_growth` (5), `test_security` (5), `test_media` (4), `test_office` (3), `test_ai_mode` (2), `test_search` (1), `test_maintenance` (1).
 
 Còn thiếu:
 - [ ] `services/publishers.py` mới phủ 50%, `providers.py` 74% (phần gọi Facebook, TikTok, Gemini thật)
-- [ ] Web mới test `lib/api.ts` và `office/world.ts`, chưa có test component
+- [ ] Web mới test `lib/api.ts`, `office/world.ts` và `office/japan-layout.ts`, chưa có test component
 
 Làm khác plan:
 - Giao diện ưu tiên **desktop** (menu trái, nhiều cột) thay vì mobile-first như PRD, theo yêu cầu của bạn; màn hình hẹp vẫn có thanh đáy.
