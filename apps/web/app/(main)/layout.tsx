@@ -57,7 +57,10 @@ export default function MainLayout({ children }: { children: ReactNode }) {
   return (
     <MeContext.Provider value={me}>
       <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col gap-1 overflow-y-auto border-r border-slate-200 bg-white p-3 lg:flex">
-        <p className="px-3 py-2 text-lg font-bold text-blue-700">AI Marketing Office</p>
+        <p className="flex items-center gap-2 whitespace-nowrap px-1 py-2 text-[15px] font-bold text-blue-700">
+          <img src="/logo-mark.png" alt="" width={36} height={36} className="rounded-lg" />
+          AI Marketing Office
+        </p>
         {MENU.map((item) => (
           <Link
             key={item.href}

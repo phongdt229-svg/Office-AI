@@ -26,7 +26,9 @@ export default function LoginPage() {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-4 p-6">
-      <h1 className="text-2xl font-bold">AI Marketing Office</h1>
+      <h1>
+        <img src="/logo-full.webp" alt="AI Marketing Office" width={744} height={505} className="h-auto w-full rounded-2xl" />
+      </h1>
       <form onSubmit={submit} className="flex flex-col gap-3">
         {isRegister && (
           <>
